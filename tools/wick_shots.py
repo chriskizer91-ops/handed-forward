@@ -1,5 +1,6 @@
-import os
-import sys, time, re
+import sys, time, re, os, subprocess
+srv = subprocess.Popen(['python3','-m','http.server','8767'], cwd='.', stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+AO = os.environ.get('AO','1'); SUF = os.environ.get('SUF','')
 from playwright.sync_api import sync_playwright
 THREE = open('node_modules/three/build/three.module.min.js').read()
 def serve_cdn(route):
@@ -23,7 +24,6 @@ SHOTS = {
  'full_night': ('night', 0.9, 0.15, 3.0, True),
 }
 which = sys.argv[1:] or list(SHOTS)
-os.makedirs('wshots', exist_ok=True)
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     pg = b.new_page(viewport={'width': 412, 'height': 860}, device_scale_factor=1.5)
@@ -31,13 +31,14 @@ with sync_playwright() as p:
     pg.on('console', lambda m: errs.append(m.type + ': ' + m.text[:600]) if m.type in ('error',) else None)
     pg.on('pageerror', lambda e: errs.append('PAGEERR ' + str(e)))
     pg.route("https://cdn.jsdelivr.net/**", serve_cdn); pg.route('https://fonts.**', lambda r: r.abort())
-    pg.goto('file://' + os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'wick.html')))
-    try: pg.wait_for_function("window.__V", timeout=90000)
+    pg.goto('http://localhost:8767/wick.html' + ('?ao=0' if AO=='0' else ''))
+    try: pg.wait_for_function("window.__V && window.__aoReady", timeout=90000)
     except Exception: print('NOLOAD', errs[:5]); sys.exit(1)
     time.sleep(3)
     for k in which:
         l, yaw, pit, d, walk, *ly = SHOTS[k]; lyv = ly[0] if ly else 'undefined'
         pg.evaluate(f"__V.setLight('{l}'); __V.orb.auto=false; __V.orb.yaw={yaw}; __V.orb.pitch={pit}; __V.orb.dist={d}; __V.orb.ly={lyv}; if(document.getElementById('walk').getAttribute('aria-pressed')!=='{str(walk).lower()}') document.getElementById('walk').click(); document.getElementById('hint').style.opacity=0;")
-        time.sleep(2.5); pg.screenshot(path=f'wshots/{k}.jpg', quality=85); print('shot', k)
-    print('ERR', errs[:4])
+        time.sleep(2.5); pg.screenshot(path=f'wshots/{k}{SUF}.jpg', quality=85); print('shot', k)
+    print('ERR', errs[:4], 'aoParts', pg.evaluate('window.__aoParts'))
     b.close()
+srv.kill()

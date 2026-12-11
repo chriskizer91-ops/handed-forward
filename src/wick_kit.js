@@ -229,6 +229,7 @@ function createWickKit(THREE) {
     const glow = new THREE.PointLight(0xffa850, 1, 4, 2); glow.position.set(0, 0.36, 0.7); up.add(glow);
     const hold = new THREE.Group(); hold.position.set(0, 0.42, 0.42); up.add(hold);
     root.traverse(o => { if (o.isMesh && o.material === glass) o.castShadow = false; });
+    let wi = 0; root.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) o.name = 'w' + (wi++); });
     return { root, body, up, headG, legL, legR, armL, armR, hip, ember, coil, tip, flame, flameG, fglow, eglow, glow, hold, head, eyes, kind: 'wick', blinkT: 2, leanV: 0 };
   }
 
@@ -250,5 +251,12 @@ function createWickKit(THREE) {
     r.blinkT -= dt; const bl = r.blinkT < 0.12 ? 0.12 : 1; if (r.blinkT < 0) r.blinkT = 2 + Math.random() * 3.5;
     r.eyes.forEach(e => e.scale.y = bl);
   }
-  return { makeWick, updateWick, setEnv, K, materials: P };
+  // baked shadow detail: swap in the same geometry with a UV atlas and use the baked ambient occlusion map
+  const AO_MATS = [...Object.values(P), brass, wax];
+  function applyAO(r, scene, tex) {
+    const byName = {}; scene.traverse(o => { if (o.isMesh) byName[o.name] = o.geometry; });
+    let n = 0; r.root.traverse(o => { if (o.isMesh && byName[o.name]) { o.geometry = byName[o.name]; n++; } });
+    tex.flipY = false; AO_MATS.forEach(m => { m.aoMap = tex; m.aoMapIntensity = 1; m.needsUpdate = true; }); return n;
+  }
+  return { makeWick, updateWick, setEnv, applyAO, K, materials: P };
 }

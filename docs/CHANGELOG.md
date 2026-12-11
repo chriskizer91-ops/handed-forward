@@ -1,5 +1,10 @@
 # Changelog
 
+## Version 5.1 (Dec 11 2026)
+
+- Wick has baked soft shadowing: his 77 parts are exported from the viewer, unwrapped into one atlas in Blender, and Cycles bakes ambient occlusion from the whole figure standing on the ground. The cups around his joints, the gap under his head and his armpits now darken softly. His shapes are unchanged (checked part by part), so the gold seams sit exactly where they did. Scripts: `sculpt/export_wick.py`, `sculpt/bake_wick_ao.py`.
+- Eli and June re-sculpted: sloped shoulders and set-in sleeves, eyelids, smooth brows, hair and beards in irregular clumps and strands instead of even stripes, locks along the bottom of Eli's beard. June's hair now frames her face like a bob with a fringe, instead of a cut that crossed her eyes.
+
 ## Version 5 (Dec 11 2026)
 
 - Eli and June are now sculpted in Blender and baked: each is built as a high-poly sculpt of about 3.4 million triangles (faces with noses, brows, cheekbones and ears; beards and hair with strands; tweed with weave, seams, stitching, lapels and buttons; knit scarves; leather boots with laces and welts; a felt fedora with a band), then the colour, surface detail and shadowing are baked onto a game model of about 22,000 triangles with one 2048 texture set each.

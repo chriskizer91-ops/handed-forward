@@ -903,6 +903,7 @@ function createWickKit(THREE) {
     const glow = new THREE.PointLight(0xffa850, 1, 4, 2); glow.position.set(0, 0.36, 0.7); up.add(glow);
     const hold = new THREE.Group(); hold.position.set(0, 0.42, 0.42); up.add(hold);
     root.traverse(o => { if (o.isMesh && o.material === glass) o.castShadow = false; });
+    let wi = 0; root.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) o.name = 'w' + (wi++); });
     return { root, body, up, headG, legL, legR, armL, armR, hip, ember, coil, tip, flame, flameG, fglow, eglow, glow, hold, head, eyes, kind: 'wick', blinkT: 2, leanV: 0 };
   }
 
@@ -924,9 +925,15 @@ function createWickKit(THREE) {
     r.blinkT -= dt; const bl = r.blinkT < 0.12 ? 0.12 : 1; if (r.blinkT < 0) r.blinkT = 2 + Math.random() * 3.5;
     r.eyes.forEach(e => e.scale.y = bl);
   }
-  return { makeWick, updateWick, setEnv, K, materials: P };
+  // baked shadow detail: swap in the same geometry with a UV atlas and use the baked ambient occlusion map
+  const AO_MATS = [...Object.values(P), brass, wax];
+  function applyAO(r, scene, tex) {
+    const byName = {}; scene.traverse(o => { if (o.isMesh) byName[o.name] = o.geometry; });
+    let n = 0; r.root.traverse(o => { if (o.isMesh && byName[o.name]) { o.geometry = byName[o.name]; n++; } });
+    tex.flipY = false; AO_MATS.forEach(m => { m.aoMap = tex; m.aoMapIntensity = 1; m.needsUpdate = true; }); return n;
+  }
+  return { makeWick, updateWick, setEnv, applyAO, K, materials: P };
 }
-
 const WK = createWickKit(THREE);
 // ---------------------------------------------------------------- people
 function limb(parent, x, y, z, len, r, mat, foot) { const piv = new THREE.Group(); piv.position.set(x, y, z); parent.add(piv); const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, len - r * 2), 4, 10), mat); m.position.y = -len / 2; m.castShadow = true; piv.add(m); return piv; }
@@ -988,6 +995,8 @@ async function loadPeople() {
     const [g, meta, c, n, ao, nOld] = await Promise.all([glb(`models/${ch}_mesh.json`), js(`models/${ch}.json`), tex(`models/${ch}_color.jpg`, true), tex(`models/${ch}_normal.jpg`), tex(`models/${ch}_ao.jpg`), ch === 'eli' ? tex('models/eli_normal_old.jpg') : null]);
     if (g && meta && c && n) SCULPT[ch] = { g, meta, c, n, ao, nOld };
   }));
+  const [wg, wao] = await Promise.all([glb('models/wick_mesh.json'), tex('models/wick_ao.jpg')]);
+  if (wg && wao) SCULPT.wick = { g: wg, ao: wao };
 }
 function applySculpt(rig, ch, opts = {}) {
   const S = SCULPT[ch]; if (!S) return false;
@@ -1784,6 +1793,7 @@ function frame(now) {
 requestAnimationFrame(t => { last = t; frame(t); });
 const ready = () => { fade(0, 1500); $('loadMsg').style.display = 'none'; $('bBegin').disabled = false; $('bBegin').style.opacity = 1; };
 Promise.race([loadPeople(), sleep(20000)]).then(() => {
+  if (SCULPT.wick) WK.applyAO(wick.rig, SCULPT.wick.g.scene, SCULPT.wick.ao);
   if (applySculpt(eli.rig, 'eli', { hair: '#5a3d26' })) { setWorld(G.dayIdx || 4); }
   applySculpt(june.rig, 'june', { hair: '#6b4428' });
   if (applySculpt(ghost, 'eli')) ghostify(ghost.root, ghostMat);

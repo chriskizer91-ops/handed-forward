@@ -47,6 +47,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 {
 /*WICK_KIT*/
@@ -76,6 +77,10 @@ const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.78, 0.12, 96), wood
 const rim = new THREE.Mesh(new THREE.TorusGeometry(0.735, 0.012, 10, 120), new THREE.MeshPhysicalMaterial({ color: 0xe0b15c, metalness: 1, roughness: 0.3, envMap: env })); rim.rotation.x = Math.PI / 2; turn.add(rim);
 const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 64), new THREE.MeshStandardMaterial({ color: 0x2a2e3a, roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.12; floor.receiveShadow = true; scene.add(floor);
 const wick = kit.makeWick(); turn.add(wick.root);
+const AO_ON = !/ao=0/.test(location.search);
+window.__aoReady = !AO_ON;
+if (AO_ON) Promise.all([new Promise(r => new GLTFLoader().load('models/wick_mesh.json', r, undefined, () => r(null))), new Promise(r => new THREE.TextureLoader().load('models/wick_ao.jpg', r, undefined, () => r(null)))])
+  .then(([g, t]) => { if (g && t) window.__aoParts = kit.applyAO(wick, g.scene, t); window.__aoReady = true; });
 // lights
 const hemi = new THREE.HemisphereLight(0xffffff, 0x404050, 0.6); scene.add(hemi);
 const key = new THREE.DirectionalLight(0xffffff, 2.5); key.position.set(2.2, 3.2, 2.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -1.2, right: 1.2, top: 1.6, bottom: -0.4, near: 0.5, far: 10 }); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.01; scene.add(key);
