@@ -985,7 +985,7 @@ async function loadPeople() {
   const glb = f => new Promise(res => new GLTFLoader().load(f, g => res(g), undefined, () => res(null)));
   const js = f => fetch(f).then(r => r.ok ? r.json() : null).catch(() => null);
   await Promise.all(['eli', 'june'].map(async ch => {
-    const [g, meta, c, n, ao, nOld] = await Promise.all([glb(`models/${ch}.glb`), js(`models/${ch}.json`), tex(`models/${ch}_color.jpg`, true), tex(`models/${ch}_normal.jpg`), tex(`models/${ch}_ao.jpg`), ch === 'eli' ? tex('models/eli_normal_old.jpg') : null]);
+    const [g, meta, c, n, ao, nOld] = await Promise.all([glb(`models/${ch}_mesh.json`), js(`models/${ch}.json`), tex(`models/${ch}_color.jpg`, true), tex(`models/${ch}_normal.jpg`), tex(`models/${ch}_ao.jpg`), ch === 'eli' ? tex('models/eli_normal_old.jpg') : null]);
     if (g && meta && c && n) SCULPT[ch] = { g, meta, c, n, ao, nOld };
   }));
 }
