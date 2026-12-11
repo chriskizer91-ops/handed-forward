@@ -1,5 +1,10 @@
 # Changelog
 
+## Version 4.1 (Dec 11 2026)
+
+- Wick's body rebuilt like a ball-jointed doll, so it looks like it could really move: tapered limbs whose ends cup the joint balls at the elbows, knees, wrists and ankles; shoulders seated in sockets in the body; hands with four fingers and a thumb; shaped feet; a torso that is widest at the chest so the arms hang clear of it.
+- The wax on his head now behaves like wax: a rolled, uneven lip, drips that leave the rim wide, thin as they run, and swell into a bead at the tip, lying flat against the head; a glossy melt pool around the wick.
+
 ## Version 4 (Dec 11 2026)
 
 - Wick rebuilt from scratch: glazed porcelain mended with raised gold seams, crazing in the glaze, a wax crown with drips, a braided wick, a flame that flickers, sparks and leans when he walks, a chest lantern with a glass dome and glowing coil, doll joints with brass rings, mitten hands, Eli's initial in gold on his back, and light leaking through the seams at night.

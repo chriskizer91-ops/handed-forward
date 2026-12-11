@@ -157,27 +157,53 @@ function createWickKit(THREE) {
 
   function surfacePath(R, a, t0, t1, steps) { const pts = []; for (let i = 0; i <= steps; i++) { const t = t0 + (t1 - t0) * i / steps; pts.push(V3(Math.sin(t) * Math.cos(a) * R, Math.cos(t) * R, Math.sin(t) * Math.sin(a) * R)); } return pts; }
 
+
+  // a turned segment from a [radius, y] profile (any order)
+  function turned(pts, segs = 56) { const p = pts.slice().sort((a, b) => a[1] - b[1]); return new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0005), y)), segs); }
+  // wax that flows: a flattened ribbon lying on the head, wide at the rim, thin in the middle, a bead at the tip
+  const HS = V3(1, 0.94, 0.98);
+  function sph(R, th, az) { return V3(Math.sin(th) * Math.cos(az) * R * HS.x, Math.cos(th) * R * HS.y, Math.sin(th) * Math.sin(az) * R * HS.z); }
+  function waxRibbon(R, pathFn, widthFn, N = 40, M = 12, closed = false) {
+    const pos = [], idx = [], P = [], T = [];
+    for (let i = 0; i <= N; i++) P.push(pathFn(i / N));
+    for (let i = 0; i <= N; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(N, i + 1)]; T.push(b.clone().sub(a).normalize()); }
+    if (closed) { T[0] = P[1].clone().sub(P[N - 1]).normalize(); T[N] = T[0].clone(); }
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, p = P[i], n = V3(p.x / (HS.x * HS.x), p.y / (HS.y * HS.y), p.z / (HS.z * HS.z)).normalize(), sd = V3().crossVectors(T[i], n).normalize();
+      const [w, h] = widthFn(u);
+      for (let j = 0; j <= M; j++) { const v = j / M * Math.PI; const q = p.clone().addScaledVector(sd, Math.cos(v) * w).addScaledVector(n, Math.sin(v) * h - 0.003); pos.push(q.x, q.y, q.z); }
+    }
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  const lerpN = (a, b, t) => a + (b - a) * t;
+  const smoothK = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
   function makeWick() {
     const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
     const hip = 0.34;
-    // legs: hip ball, thigh, knee, shin, shoe
+    // legs, built like a ball-jointed doll: hip ball seated in the body, a thigh that cups the knee,
+    // a shin with a calf that cups the ankle, and a shaped foot
     const leg = (x) => {
-      const piv = new THREE.Group(); piv.position.set(x, hip, 0); body.add(piv);
-      add(piv, new THREE.SphereGeometry(0.062, 24, 16), P.joint, 0, 0, 0);
-      add(piv, new THREE.CapsuleGeometry(0.054, 0.08, 8, 20), P.limb, 0, -0.085, 0);
-      add(piv, new THREE.SphereGeometry(0.05, 20, 14), P.joint, 0, -0.165, 0.004);
-      add(piv, new THREE.TorusGeometry(0.05, 0.007, 8, 28), brass, 0, -0.165, 0.004).rotation.x = Math.PI / 2;
-      add(piv, new THREE.CapsuleGeometry(0.048, 0.07, 8, 20), P.limb, 0, -0.235, 0);
-      const shoe = add(piv, new THREE.SphereGeometry(0.075, 28, 18), P.limb, 0, -0.3, 0.03); shoe.scale.set(0.95, 0.62, 1.38);
+      const piv = new THREE.Group(); piv.position.set(x, hip + 0.005, 0); body.add(piv);
+      add(piv, new THREE.SphereGeometry(0.058, 28, 18), P.joint, 0, 0, 0);
+      add(piv, turned([[0.03, 0.004], [0.046, -0.022], [0.054, -0.045], [0.056, -0.07], [0.05, -0.105], [0.044, -0.13], [0.046, -0.142], [0.041, -0.149], [0.03, -0.152]]), P.limb);
+      add(piv, new THREE.SphereGeometry(0.034, 24, 16), P.joint, 0, -0.163, 0.003);
+      add(piv, turned([[0.028, -0.172], [0.04, -0.177], [0.04, -0.188], [0.043, -0.208], [0.039, -0.235], [0.032, -0.258], [0.034, -0.266], [0.029, -0.272], [0.02, -0.274]]), P.limb);
+      add(piv, new THREE.SphereGeometry(0.025, 20, 14), P.joint, 0, -0.283, 0);
+      const fg = new THREE.SphereGeometry(0.07, 36, 22); { const fp = fg.attributes.position; for (let i = 0; i < fp.count; i++) { let y = fp.getY(i), z = fp.getZ(i); if (y < 0) y *= 0.35; if (z > 0) y += z * z * 1.2 * (y > 0 ? 0.3 : 0.6); fp.setY(i, y); } fg.computeVertexNormals(); }
+      const foot = add(piv, fg, P.limb, 0, -0.312, 0.028); foot.scale.set(0.82, 0.62, 1.42);
       return piv;
     };
     const legL = leg(-0.1), legR = leg(0.1);
     const up = new THREE.Group(); up.position.y = hip; body.add(up);
     // torso: a pear of porcelain
-    const prof = [[0, -0.03], [0.1, -0.028], [0.18, 0.0], [0.235, 0.06], [0.265, 0.14], [0.275, 0.22], [0.268, 0.3], [0.245, 0.37], [0.2, 0.44], [0.14, 0.495], [0.085, 0.525], [0, 0.535]];
-    add(up, new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 72), P.body, 0, 0, 0);
+    const prof = [[0, -0.03], [0.1, -0.026], [0.16, 0.0], [0.2, 0.05], [0.226, 0.12], [0.242, 0.2], [0.248, 0.28], [0.238, 0.35], [0.208, 0.42], [0.155, 0.48], [0.09, 0.52], [0, 0.535]];
+    const torso = add(up, new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 72), P.body, 0, 0, 0); torso.scale.z = 0.9;
+    // shoulder sockets: rounded rims in the body where the arms seat
+    for (const sx of [-1, 1]) { const rim = add(up, new THREE.TorusGeometry(0.058, 0.015, 14, 40), P.body, sx * 0.212, 0.4, 0); rim.rotation.y = Math.PI / 2; rim.scale.set(1, 1, 0.8); }
     // chest lantern: cavity, glowing coil, ember, glass dome, brass bezel with rivets
-    const ch = new THREE.Group(); ch.position.set(0, 0.255, 0.262); ch.rotation.x = -0.08; up.add(ch);
+    const ch = new THREE.Group(); ch.position.set(0, 0.255, 0.238); ch.rotation.x = -0.08; up.add(ch);
     add(ch, new THREE.CircleGeometry(0.066, 32), cavity, 0, 0, 0.004, false);
     const ember = add(ch, new THREE.SphereGeometry(0.03, 20, 14), emberMat, 0, 0, 0.022, false);
     const coil = add(ch, new THREE.TorusKnotGeometry(0.03, 0.0045, 96, 8, 2, 5), coilMat, 0, 0, 0.022, false);
@@ -188,7 +214,7 @@ function createWickKit(THREE) {
     // maker's mark on the back: Eli's initial
     { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(64, 64, 56, 0, Math.PI * 2); x.lineWidth = 7; x.strokeStyle = '#fff'; x.stroke(); x.font = 'bold 78px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('E', 64, 70);
       const t = new THREE.CanvasTexture(c); const mk = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.075), new THREE.MeshPhysicalMaterial({ color: 0xe0b15c, metalness: 1, roughness: 0.3, alphaMap: t, transparent: true, envMapIntensity: 1.2, depthWrite: false })); ALL.push(mk.material);
-      mk.material.envMap = brass.envMap; mk.position.set(0, 0.15, -0.268); mk.rotation.y = Math.PI; mk.rotation.x = 0.1; up.add(mk); }
+      mk.material.envMap = brass.envMap; mk.position.set(0, 0.15, -0.244); mk.rotation.y = Math.PI; mk.rotation.x = 0.1; up.add(mk); }
     // neck & collar
     add(up, new THREE.SphereGeometry(0.075, 24, 16), P.joint, 0, 0.555, 0);
     add(up, new THREE.TorusGeometry(0.078, 0.013, 12, 40), brass, 0, 0.53, 0).rotation.x = Math.PI / 2;
@@ -204,19 +230,28 @@ function createWickKit(THREE) {
       const hl2 = add(eg, new THREE.SphereGeometry(0.004, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), -0.009, -0.014, 0.017, false);
       eyes.push(eg);
     }
-    // wax crown with drips
-    const crownR = 0.258;
-    const cap = add(headG, new THREE.SphereGeometry(crownR + 0.006, 72, 20, 0, Math.PI * 2, 0, 0.6), wax, 0, 0, 0); cap.scale.set(1, 0.94, 0.98);
-    { const cp = cap.geometry.attributes.position; for (let i = 0; i < cp.count; i++) { const y = cp.getY(i); if (y < (crownR + 0.006) * Math.cos(0.6) + 0.004) { const a = Math.atan2(cp.getZ(i), cp.getX(i)); cp.setY(i, y - (Math.sin(a * 5 + 1) * 0.5 + 0.5) * 0.014); } } cap.geometry.computeVertexNormals(); }
-    const drips = [[0.3, 0.32], [1.1, 0.16], [1.9, 0.45], [2.6, 0.22], [3.4, 0.38], [4.2, 0.14], [4.9, 0.28], [5.7, 0.2]];
-    for (const [a, len] of drips) {
-      const pts = surfacePath(crownR + 0.004, a, 0.52, 0.6 + len, 10); pts.forEach(p => { p.y *= 0.94; p.z *= 0.98; });
-      const tube = add(headG, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0135, 10), wax, 0, 0, 0, false);
-      const end = pts[pts.length - 1]; add(headG, new THREE.SphereGeometry(0.019, 16, 12), wax, end.x, end.y - 0.004, end.z, false);
+    // wax crown: a cap over the top of the head, an uneven rolled lip, drips that run and bead, a glossy melt pool
+    const crownR = 0.26, TH = 0.5;
+    const cap = add(headG, new THREE.SphereGeometry(crownR + 0.004, 72, 16, 0, Math.PI * 2, 0, TH), wax, 0, 0, 0); cap.scale.copy(HS);
+    const lipW = az => 0.011 + 0.006 * Math.sin(az * 3 + 1) + 0.004 * Math.sin(az * 7);
+    add(headG, waxRibbon(crownR, u => sph(crownR + 0.002, TH + 0.012 * Math.sin(u * Math.PI * 10), u * Math.PI * 2), u => [lipW(u * Math.PI * 2) * 1.2, lipW(u * Math.PI * 2) * 0.75], 120, 10, true), wax, 0, 0, 0, false);
+    const DR = [[0.35, 0.36, 1.0], [1.2, 0.14, 0.8], [1.95, 0.5, 1.15], [2.7, 0.24, 0.9], [3.5, 0.41, 1.05], [4.25, 0.12, 0.7], [4.95, 0.3, 0.95], [5.7, 0.19, 0.85]];
+    for (const [az, len, k] of DR) {
+      const wb = 0.0125 * k;
+      const path = u => sph(crownR + 0.002, TH - 0.02 + len * u, az + Math.sin(u * 2.6 + az) * 0.05 * u);
+      const width = u => {
+        let w = wb * (u < 0.12 ? lerpN(1.9, 1, smoothK(0, 0.12, u)) : 1 - 0.3 * smoothK(0.12, 0.62, u));
+        w *= 1 + 0.75 * Math.exp(-Math.pow((u - 0.86) / 0.075, 2));
+        w *= Math.sqrt(Math.max(0, Math.min(1, (1 - u) / 0.09)));
+        return [w, w * 0.7];
+      };
+      add(headG, waxRibbon(crownR, path, width, 44, 12), wax, 0, 0, 0, false);
     }
-    add(headG, new THREE.TorusGeometry(0.045, 0.016, 12, 32), wax, 0, crownR * 0.94 - 0.002, 0).rotation.x = Math.PI / 2;
+    // melt pool around the wick
+    const pool = add(headG, new THREE.CylinderGeometry(0.05, 0.056, 0.008, 40), new THREE.MeshPhysicalMaterial({ color: 0xffe6b0, roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0.0, emissive: 0xffa050, emissiveIntensity: 0.25, envMapIntensity: 1 }), 0, crownR * HS.y + 0.001, 0, false); ALL.push(pool.material);
+    add(headG, new THREE.TorusGeometry(0.056, 0.009, 10, 40), wax, 0, crownR * HS.y + 0.002, 0, false).rotation.x = Math.PI / 2;
     // braided wick, charred tip, ember
-    const wickG = new THREE.Group(); wickG.position.y = crownR * 0.94 + 0.004; headG.add(wickG);
+    const wickG = new THREE.Group(); wickG.position.y = crownR * HS.y + 0.004; headG.add(wickG);
     for (let k = 0; k < 3; k++) { const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24; pts.push(V3(Math.cos(t * 13 + k * 2.094) * 0.007, t * 0.085, Math.sin(t * 13 + k * 2.094) * 0.007)); } add(wickG, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.0058, 6), k === 0 ? cotton : cotton, 0, 0, 0, false); }
     add(wickG, new THREE.ConeGeometry(0.013, 0.03, 10), char, 0, 0.098, 0, false);
     const tip = add(wickG, new THREE.SphereGeometry(0.0075, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff7030, emissive: 0xff4a10, emissiveIntensity: 5 }), 0, 0.106, 0, false);
@@ -225,19 +260,23 @@ function createWickKit(THREE) {
     const fglow = sprite(0xffa040, 0.55, 0.85); fglow.position.y = 0.09; flameG.add(fglow);
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(new Array(36).fill(0), 3)); sg.setAttribute('ph', new THREE.Float32BufferAttribute(Array.from({ length: 12 }, () => Math.random()), 1));
     const sparks = new THREE.Points(sg, sparkMat); sparks.frustumCulled = false; sparks.position.y = 0.12; flameG.add(sparks);
-    // arms: shoulder ball, upper arm, elbow, forearm, mitten hand with thumb
+    // arms: shoulder ball seated in its socket, an upper arm that cups the elbow, a forearm that cups the wrist,
+    // and a small hand with four fingers and a thumb
     const arm = (x) => {
-      const piv = new THREE.Group(); piv.position.set(x, 0.43, 0); up.add(piv); const sx = Math.sign(x);
-      add(piv, new THREE.SphereGeometry(0.066, 24, 16), P.joint, 0, 0, 0);
-      add(piv, new THREE.TorusGeometry(0.062, 0.0075, 8, 30), brass, 0, 0, 0).rotation.y = Math.PI / 2;
-      add(piv, new THREE.CapsuleGeometry(0.046, 0.06, 8, 20), P.limb, 0, -0.08, 0);
-      add(piv, new THREE.SphereGeometry(0.042, 20, 14), P.joint, 0, -0.15, 0);
-      add(piv, new THREE.CapsuleGeometry(0.042, 0.055, 8, 20), P.limb, 0, -0.21, 0.004);
-      const hand = add(piv, new THREE.SphereGeometry(0.056, 24, 18), P.limb, 0, -0.285, 0.006); hand.scale.set(0.86, 1.05, 1.0);
-      const th = add(piv, new THREE.CapsuleGeometry(0.017, 0.028, 6, 12), P.limb, -sx * 0.035, -0.27, 0.035); th.rotation.z = sx * 0.6; th.rotation.x = -0.4;
+      const sx = Math.sign(x); const piv = new THREE.Group(); piv.position.set(x, 0.4, 0); up.add(piv);
+      add(piv, new THREE.SphereGeometry(0.054, 28, 18), P.joint, 0, 0, 0);
+      add(piv, turned([[0.026, 0.004], [0.039, -0.027], [0.045, -0.048], [0.047, -0.07], [0.041, -0.1], [0.036, -0.125], [0.039, -0.136], [0.034, -0.142], [0.024, -0.145]]), P.limb);
+      add(piv, new THREE.SphereGeometry(0.029, 24, 16), P.joint, 0, -0.155, 0);
+      add(piv, turned([[0.022, -0.163], [0.033, -0.168], [0.034, -0.18], [0.035, -0.2], [0.03, -0.228], [0.026, -0.245], [0.028, -0.252], [0.023, -0.257], [0.015, -0.259]]), P.limb);
+      add(piv, new THREE.SphereGeometry(0.02, 18, 12), P.joint, 0, -0.267, 0);
+      const hand = new THREE.Group(); hand.position.set(0, -0.29, 0.004); piv.add(hand);
+      const palm = add(hand, new THREE.SphereGeometry(0.036, 28, 18), P.limb, 0, 0, 0); palm.scale.set(0.62, 1.0, 0.95);
+      for (let f = 0; f < 4; f++) { const z = -0.021 + f * 0.014, L = [0.026, 0.031, 0.03, 0.024][f]; const fg = new THREE.Group(); fg.position.set(0, -0.026, z); fg.rotation.z = -sx * 0.32; fg.rotation.x = (f - 1.5) * 0.06; hand.add(fg);
+        add(fg, new THREE.CapsuleGeometry(0.0095, L, 4, 10), P.limb, 0, -L / 2 - 0.004, 0); }
+      const th = add(hand, new THREE.CapsuleGeometry(0.0105, 0.024, 4, 10), P.limb, -sx * 0.012, -0.008, 0.034); th.rotation.x = 0.7; th.rotation.z = -sx * 0.35;
       return piv;
     };
-    const armL = arm(-0.29), armR = arm(0.29);
+    const armL = arm(-0.232), armR = arm(0.232);
     const glow = new THREE.PointLight(0xffa850, 1, 4, 2); glow.position.set(0, 0.36, 0.7); up.add(glow);
     const hold = new THREE.Group(); hold.position.set(0, 0.42, 0.42); up.add(hold);
     root.traverse(o => { if (o.isMesh && o.material === glass) o.castShadow = false; });
@@ -329,14 +368,14 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; const T = now / 1000;
   night += (nightT - night) * Math.min(1, dt * 3);
   if (orb.auto) orb.yaw += dt * 0.25;
-  const look = new THREE.Vector3(0, orb.dist < 1.6 ? 0.95 : 0.62, 0);
+  const look = new THREE.Vector3(0, orb.ly ?? (orb.dist < 1.6 ? 0.95 : 0.62), 0);
   camera.position.set(Math.sin(orb.yaw) * orb.dist * Math.cos(orb.pitch), look.y + Math.sin(orb.pitch) * orb.dist, Math.cos(orb.yaw) * orb.dist * Math.cos(orb.pitch));
   camera.lookAt(look);
   // pose
   const r = wick; ph += dt * (walking ? 10 : 0); const sw = Math.sin(ph);
   if (walking) { r.legL.rotation.x = sw * 0.6; r.legR.rotation.x = -sw * 0.6; r.armL.rotation.x = -sw * 0.48; r.armR.rotation.x = sw * 0.48; r.body.position.y = Math.abs(Math.cos(ph)) * 0.045; }
   else { const br = Math.sin(T * 1.6) * 0.012; r.legL.rotation.x = r.legR.rotation.x = 0; r.armL.rotation.x = r.armR.rotation.x = 0.04 + br; r.body.position.y = br; }
-  r.armL.rotation.z = -0.08; r.armR.rotation.z = 0.08;
+  r.armL.rotation.z = -0.15; r.armR.rotation.z = 0.15;
   r.headG.rotation.y = Math.sin(T * 0.4) * 0.25; r.headG.rotation.x = Math.sin(T * 0.7) * 0.03; r.headG.rotation.z = Math.sin(T * 0.33) * 0.06;
   actorState.moving = walking; actorState.yaw = wick.root.rotation.y + turn.rotation.y;
   kit.updateWick(r, actorState, dt, T, night, camera);

@@ -13,6 +13,11 @@ SHOTS = {
  'full_morning': ('morning', 0.5, 0.12, 3.1, False),
  'face_morning': ('morning', 0.25, 0.08, 1.15, False),
  'back_morning': ('morning', 3.3, 0.2, 1.6, False),
+ 'crown': ('morning', 0.9, 0.75, 1.15, False, 0.95),
+ 'crown2': ('dusk', 0.6, 0.95, 1.0, False, 1.08),
+ 'arm_side': ('morning', 1.25, 0.05, 1.15, False, 0.55),
+ 'legs': ('morning', 0.6, 0.0, 1.05, False, 0.2),
+ 'hand': ('morning', 1.0, 0.1, 0.7, False, 0.42),
  'full_dusk': ('dusk', -0.6, 0.1, 3.0, False),
  'face_night': ('night', 0.35, 0.05, 1.25, False),
  'full_night': ('night', 0.9, 0.15, 3.0, True),
@@ -31,8 +36,8 @@ with sync_playwright() as p:
     except Exception: print('NOLOAD', errs[:5]); sys.exit(1)
     time.sleep(3)
     for k in which:
-        l, yaw, pit, d, walk = SHOTS[k]
-        pg.evaluate(f"__V.setLight('{l}'); __V.orb.auto=false; __V.orb.yaw={yaw}; __V.orb.pitch={pit}; __V.orb.dist={d}; if(document.getElementById('walk').getAttribute('aria-pressed')!=='{str(walk).lower()}') document.getElementById('walk').click(); document.getElementById('hint').style.opacity=0;")
+        l, yaw, pit, d, walk, *ly = SHOTS[k]; lyv = ly[0] if ly else 'undefined'
+        pg.evaluate(f"__V.setLight('{l}'); __V.orb.auto=false; __V.orb.yaw={yaw}; __V.orb.pitch={pit}; __V.orb.dist={d}; __V.orb.ly={lyv}; if(document.getElementById('walk').getAttribute('aria-pressed')!=='{str(walk).lower()}') document.getElementById('walk').click(); document.getElementById('hint').style.opacity=0;")
         time.sleep(2.5); pg.screenshot(path=f'wshots/{k}.jpg', quality=85); print('shot', k)
     print('ERR', errs[:4])
     b.close()

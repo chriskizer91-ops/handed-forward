@@ -114,14 +114,14 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; const T = now / 1000;
   night += (nightT - night) * Math.min(1, dt * 3);
   if (orb.auto) orb.yaw += dt * 0.25;
-  const look = new THREE.Vector3(0, orb.dist < 1.6 ? 0.95 : 0.62, 0);
+  const look = new THREE.Vector3(0, orb.ly ?? (orb.dist < 1.6 ? 0.95 : 0.62), 0);
   camera.position.set(Math.sin(orb.yaw) * orb.dist * Math.cos(orb.pitch), look.y + Math.sin(orb.pitch) * orb.dist, Math.cos(orb.yaw) * orb.dist * Math.cos(orb.pitch));
   camera.lookAt(look);
   // pose
   const r = wick; ph += dt * (walking ? 10 : 0); const sw = Math.sin(ph);
   if (walking) { r.legL.rotation.x = sw * 0.6; r.legR.rotation.x = -sw * 0.6; r.armL.rotation.x = -sw * 0.48; r.armR.rotation.x = sw * 0.48; r.body.position.y = Math.abs(Math.cos(ph)) * 0.045; }
   else { const br = Math.sin(T * 1.6) * 0.012; r.legL.rotation.x = r.legR.rotation.x = 0; r.armL.rotation.x = r.armR.rotation.x = 0.04 + br; r.body.position.y = br; }
-  r.armL.rotation.z = -0.08; r.armR.rotation.z = 0.08;
+  r.armL.rotation.z = -0.15; r.armR.rotation.z = 0.15;
   r.headG.rotation.y = Math.sin(T * 0.4) * 0.25; r.headG.rotation.x = Math.sin(T * 0.7) * 0.03; r.headG.rotation.z = Math.sin(T * 0.33) * 0.06;
   actorState.moving = walking; actorState.yaw = wick.root.rotation.y + turn.rotation.y;
   kit.updateWick(r, actorState, dt, T, night, camera);
