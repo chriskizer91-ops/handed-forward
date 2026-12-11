@@ -1,0 +1,23 @@
+# Changelog
+
+## Version 3 (Dec 11 2026)
+
+- Seasons and weather that follow Eli's life: spring, misty summer, autumn rain that clears when the tower is done, golden late autumn, snow on the last day, a frosty morning for June, spring after the ending.
+- Rain and snow, with rain and wind sounds.
+- Conversation camera that frames both people and leans toward the speaker.
+- Heads turn toward whoever they're looking at; Eli gestures while talking; Wick tilts his head while listening.
+- Footsteps on grass, wood, stone and iron.
+- Book button to reread the notebook while walking.
+- Eli now finishes walking before he speaks after crossing the bridge.
+- Trees between the camera and Wick are hidden so they don't block the view.
+- Rocks pushed further into the cliffs.
+
+## Version 2 (Dec 10 2026)
+
+- Rebuilt the look: sculpted islands, wind-blown grass, flowers, trees, water with shallows and foam, painted sky, glow and colour finish, fireflies, chimney smoke, gulls, a far-off sailboat.
+- Porcelain Wick with gold seams; new Eli and June; a proper cabin; a red-and-white lighthouse.
+- Fixed a black screen caused by a bad pixel spreading through the glow effect, and a dotted ring at the end of the lighthouse beam.
+
+## Version 1 (Dec 10 2026)
+
+- The whole story, six days and an epilogue, playable start to finish, with low-poly art and music made in code.

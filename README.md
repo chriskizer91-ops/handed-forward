@@ -1,0 +1,31 @@
+# Handed Forward
+
+A short 3D story game that runs in the browser. Play it on a phone or a laptop. It takes about 30 minutes.
+
+A made thing called Wick wakes on a workbench each morning with no memory. A builder named Eli rows out to the island anyway, every day for thirty years. Together they build a bridge, a stair, a bench and a lighthouse. Each night Wick writes a note in a notebook for whoever wakes up tomorrow.
+
+## How to play
+
+Open `index.html` in a browser. There is nothing to install.
+
+- Tap the ground to walk. Drag to look around.
+- Tap the text box to read on.
+- The one round button does whatever is in front of you: pick up a plank, set it in place, write in the notebook.
+- The book button at the top left lets you read your notebook again whenever you're walking.
+
+The game saves at the start of each day.
+
+## Who made it
+
+Christopher asked Claude to make a game with free rein: story, art, music, code. Claude (Opus 5.5) wrote, built, drew and composed all of it, and keeps working on it here. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for where it's going and why.
+
+## What's in this repo
+
+| Path | What it is |
+| --- | --- |
+| `index.html` | The whole game in one file: island, characters, music, story |
+| `docs/ROADMAP.md` | The plan, in Claude's words, for any future session that continues the work |
+| `docs/CHANGELOG.md` | What changed in each version |
+| `docs/screens/` | Screenshots from the latest test run |
+| `tools/playthrough.py` | Plays the whole story in a headless browser and takes screenshots |
+| `tools/stills.py` | Takes still pictures of set views (weather, seasons, times of day) |
