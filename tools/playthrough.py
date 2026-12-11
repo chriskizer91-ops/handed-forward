@@ -64,7 +64,7 @@ with sync_playwright() as p:
         last=r
         key=None
         txt=g['txt']
-        for k,pat in [('carry','(1 of'),('sunset','Look at the water'),('bench','June asked me'),('tower','whole island'),('light','Look at that!'),('dock','very big'),('ghost','Walk the island'),('lit','Somebody has to'),('june','You must be Wick'),('notebook','writing on it'),('arrive',"Oh. You're up"),('wake','You wake on a workbench'),('whatami','What am I?'),('callwick','call you Wick'),('choice1','Do I get a say'),('firstbridge','First bridge I ever'),('morning2','You know my name'),('old','Thirty years, Wick')]:
+        for k,pat in [('carry','(1 of'),('sunset','Look at the water'),('bench','June asked me'),('tower','whole island'),('light','Look at that!'),('dock','very big'),('ghost','Walk the island'),('lit','Somebody has to'),('june','You must be Wick'),('notebook','writing on it'),('arrive',"Oh. You're up"),('wake','You wake on a workbench'),('whatami','What am I?'),('callwick','call you Wick'),('choice1','Do I get a say'),('firstbridge','First bridge I ever'),('morning2','You know my name'),('old','Thirty years, Wick'),('c_light','little light in you'),('c_two','enough for two'),('c_new','like I was new. Do you'),('c_dad','Eli was my dad'),('c_jnew','look at me like I was new')]:
             if (pat in txt or pat in g['obj']) and (k,day) not in shotkeys:
                 shotkeys.add((k,day)); time.sleep(1.2); pg.screenshot(path=f'shots/d{day}_{k}.jpg', quality=70); print('SHOT',k,day)
         if 'over. The island stays' in txt or (os.environ.get('STOP') and os.environ['STOP'] in txt): pg.screenshot(path='shots/end.jpg'); break

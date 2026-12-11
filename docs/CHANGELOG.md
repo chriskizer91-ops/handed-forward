@@ -1,5 +1,10 @@
 # Changelog
 
+## Version 5.3 (Dec 11 2026)
+
+- Close-ups for the lines that matter: the camera cuts to the speaker's face for nine lines (Eli's first "Oh. You're up.", Wick's "What am I?", the naming, "You know my name.", "That's enough for two.", Eli on the bench at thirty years, and June's arrival). Mark any line with `say(who, text, true)`.
+- When the listener stands closer than the camera would, it swings round to the side the speaker faces, so it never looks through the back of someone's head.
+- A soft warm light comes up on the face during a close-up, so faces aren't lost against a bright sky.
 ## Version 5.2 (Dec 11 2026)
 
 - Eli and June are now painted from the reference drawings. `sculpt/paint/painter.py` projects the front, side and back views onto the high-poly sculpts: each point takes colour from the views that face it, a depth test stops hidden surfaces from taking paint, the body is stretched row by row so its outline lands on the drawing's outline, and the head is lined up on the eyes. Unseen spots take the part's own painted colour.

@@ -1178,7 +1178,7 @@ const waiters = [];
 const until = fn => new Promise(res => waiters.push({ fn, res }));
 const NAMES = { W: ['Wick', '#ffc477'], E: ['Eli', '#9cc6e0'], J: ['June', '#f4ab98'], G: ['Eli', '#cfe4ff'] };
 const D = { open: false, typing: false, full: '', i: 0, res: null, timer: null, hideT: null };
-function say(who, text) {
+function say(who, text, close = false) {
   return new Promise(res => {
     clearTimeout(D.hideT); G.lock = true;
     $('box').style.display = 'block'; $('act').style.display = 'none'; $('choices').innerHTML = '';
@@ -1187,6 +1187,7 @@ function say(who, text) {
     D.full = text; D.i = 0; D.typing = true; D.res = res; D.open = true;
     [wick, eli, june].forEach(x => { x.talking = false; x.listening = false; });
     const sp = { W: wick, E: eli, J: june }[who]; if (sp) { sp.talking = true; [wick, eli, june].forEach(x => { if (x !== sp) x.listening = true; }); if (G.mode === 'cut') cam.talk = sp; }
+    const was = cam.close; cam.close = close && sp ? sp : null; if (cam.close !== was) cam.closeSide = null; if (cam.close && cam.close !== was) cam.snap = true; if (!cam.close && was) cam.snap = true;
     clearInterval(D.timer);
     D.timer = setInterval(() => { D.i += 1; $('txt').textContent = D.full.slice(0, D.i); if (D.i >= D.full.length) finishType(); }, 26);
   });
@@ -1291,10 +1292,33 @@ function talkShot() {
   return true;
 }
 function camFree() { cam.ov = null; }
+// close-up for the lines that matter: a cut to the speaker's face, from beside the person they're talking to
+const cwp = V3(), cwl = V3();
+const faceFill = new THREE.PointLight(0xffe6cc, 0, 5, 2); scene.add(faceFill);   // a soft light from the camera's side, so faces in a close-up aren't lost against the sky
+function closeShot() {
+  const S = cam.close; let L = null, bd = 6;
+  for (const x of [wick, eli, june]) if (x !== S && x.visible) { const d = x.rig.root.position.distanceTo(S.rig.root.position); if (d < bd) { bd = d; L = x; } }
+  const head = V3(); S.rig.headG.getWorldPosition(head); head.y += S === wick ? 0.02 : 0.02;
+  const f = L ? V3(L.rig.root.position.x - S.rig.root.position.x, 0, L.rig.root.position.z - S.rig.root.position.z) : V3(Math.sin(S.yaw), 0, Math.cos(S.yaw));
+  if (f.lengthSq() < 1e-4) f.set(Math.sin(S.yaw), 0, Math.cos(S.yaw)); f.normalize();
+  const n = V3(f.z, 0, -f.x), port = innerWidth < innerHeight, D = (port ? 1.35 : 1.05) * (S === wick ? 0.8 : 1);
+  // if the listener stands closer than the camera would, swing the camera well round to the side the speaker's body faces, so we see past them
+  const th = L && bd < D + 0.6 ? 0.95 : 0.42, ca = Math.cos(th), sa = Math.sin(th);
+  if (cam.closeSide == null || cam.closeFor !== S) {
+    cam.closeFor = S; const yw = S.fixed ? S.fixed.yaw : S.yaw; cam.closeSide = Math.sign(n.x * Math.sin(yw) + n.z * Math.cos(yw)) || 1;
+    const t = head.clone().addScaledVector(f, D * ca).addScaledVector(n, cam.closeSide * D * sa); if (t.clone().setY(HUT.y).distanceTo(HUT) < 3.2) cam.closeSide *= -1;
+  }
+  cwp.copy(head).addScaledVector(f, D * ca).addScaledVector(n, cam.closeSide * D * sa); cwp.y = head.y + 0.06;
+  const gy = Hf(cwp.x, cwp.z) + 0.35; if (cwp.y < gy) cwp.y = gy;
+  cwl.copy(head).addScaledVector(n, -cam.closeSide * 0.05).add(V3(0, (port ? -0.17 : -0.06) + (S === wick ? 0.14 : 0), 0));
+  faceFill.position.copy(head).addScaledVector(f, 0.9).addScaledVector(n, cam.closeSide * 0.5).add(V3(0, 0.45, 0));
+  return true;
+}
 const ISLC = V3(-3, 0, -2);
 function updCam(dt) {
   let want, look;
   if (G.mode === 'title') { const a = performance.now() / 22000; want = V3(Math.cos(a) * 52 - 3, 24, Math.sin(a) * 52 - 2); look = V3(-2, 3, -3); }
+  else if (cam.close && cam.close.visible && D.open && closeShot()) { want = cwp; look = cwl; }
   else if (cam.ov) { want = cam.ov.pos.isVector3 ? cam.ov.pos : cam.ov.pos(); look = cam.ov.look.isVector3 ? cam.ov.look : cam.ov.look(); }
   else if (G.mode === 'cut' && cam.talk && cam.talk.visible && !cam.talk.fixed && (D.open || $('choices').children.length) && talkShot()) { want = cam.tw; look = cam.tl; }
   else {
@@ -1304,6 +1328,7 @@ function updCam(dt) {
     const dist = (port ? 9.5 : 9) * (p.y > 12 ? 1.5 : 1), h = (port ? 7.2 : 5.2) * (p.y > 12 ? 1.2 : 1);
     want = look.clone().add(V3(Math.cos(ang) * dist, h, Math.sin(ang) * dist));
   }
+  faceFill.intensity += ((cam.close && D.open ? (cam.close === wick ? 0.6 : 2.2) * (G.night > 0.5 ? 0.6 : 1) : 0) - faceFill.intensity) * Math.min(1, dt * 6);
   const k = 1 - Math.exp(-dt * (cam.snap ? 60 : 2.6)); cam.snap = false;
   cam.pos.lerp(want, k); cam.tgt.lerp(look, k);
   camera.position.copy(cam.pos); camera.lookAt(cam.tgt);
@@ -1359,7 +1384,7 @@ function load() { try { return JSON.parse(localStorage.getItem('handed-forward-v
 
 function wickInBed() { hut.updateMatrixWorld(true); const w = hut.localToWorld(BENCH_TOP.clone()); wick.fixed = { pos: w.add(V3(0, 0.26, 0)), yaw: hut.rotation.y, pose: 'lie' }; wick.s = CS[2]; wick.dim = 0.6; }
 async function getUp() { camFree(); wick.fixed = null; wick.s = CS[2]; wick.targetS = null; wick.dim = 1; wick.yaw = Math.atan2(HUT.x - pathAt(CS[2]).p.x, HUT.z - pathAt(CS[2]).p.z) + Math.PI; cam.snap = true; }
-function freeMode() { G.mode = 'free'; cam.talk = null; cam.pairKey = ''; }
+function freeMode() { G.mode = 'free'; cam.talk = null; cam.pairKey = ''; cam.close = null; }
 function cutMode() { G.mode = 'cut'; wick.targetS = null; }
 function face(a, b) { a.look = b; b.look = a; }
 async function eliArrives() {
@@ -1420,12 +1445,12 @@ const STORY = [
     await getUp();
     await narr("You can hear oars on the water.");
     await eliArrives();
-    await say(E, "Oh. You're up.");
+    await say(E, "Oh. You're up.", true);
     await say(E, "Easy, easy. You're all right. I'm Eli.");
     await say(E, "I found you in pieces in this workshop last spring. Took me all winter to put you back together.");
-    await say(W, "What am I?");
+    await say(W, "What am I?", true);
     await say(E, "Honestly? I'm not sure. A helper, I hoped. Somebody to hold the other end of a plank.");
-    await say(E, "You've got a little light in you, right there. I'll call you Wick, if that's all right.");
+    await say(E, "You've got a little light in you, right there. I'll call you Wick, if that's all right.", true);
     const c = await choose(["Wick. All right.", "Do I get a say?", "What's a wick?"]); G.ch.name = c;
     if (c === 0) await say(E, "Good. Wick it is.");
     if (c === 1) { await say(E, "Ha. You do. You get a say in all of it."); await say(W, "...Wick is fine."); }
@@ -1465,8 +1490,8 @@ const STORY = [
     await book(morningBook(1, []));
     await narr("It's your handwriting. You don't remember writing it.");
     await getUp(); await eliArrives();
-    await say(E, "Morning, Wick.");
-    await say(W, "You know my name.");
+    await say(E, "Morning, Wick.", true);
+    await say(W, "You know my name.", true);
     await sleep(500);
     await say(E, "...Yeah. I told you yesterday.");
     if (G.ch.n1i === 0) { await say(W, "And you're Eli. You made me. It's in the book."); await say(E, "...Is it, now."); await narr("He looks out at the water for a while."); }
@@ -1536,7 +1561,7 @@ const STORY = [
     if (G.ch.n2i === 0) { await say(W, "The book says the water's worth it at sunset."); await say(E, "Does it? ...Well. The book's right."); }
     await say(E, "June asked me once why I row out here every day to build with somebody who won't remember me.");
     await say(W, "What did you tell her?");
-    await say(E, "I said, I remember. That's enough for two.");
+    await say(E, "I said, I remember. That's enough for two.", true);
     const c = await choose(["Is it enough?", "Thank you, Eli.", "Then I'll write enough for two."]); G.ch.d3 = c;
     if (c === 0) { await say(E, "Most days. Some days I wish you could tell me about yesterday."); await sleep(500); await say(E, "But then you look at the sea like that, and I think, no. This is good too."); }
     if (c === 1) await say(E, "Don't thank me. You built half of this.");
@@ -1620,7 +1645,7 @@ const STORY = [
     musicTo(0.55);
     await say(E, "Thirty years, Wick. Thirty years of mornings.");
     await say(E, "Can I tell you something? I never once minded saying my name.");
-    await say(E, "Every morning you looked at me like I was new. Do you know how long it had been since anybody looked at me like that?");
+    await say(E, "Every morning you looked at me like I was new. Do you know how long it had been since anybody looked at me like that?", true);
     const c = await choose(["Then I'll keep looking.", "I'm sorry I can't keep you.", "Tell me your name again."]); G.ch.d5 = c;
     if (c === 0) await say(E, "I know you will. Every one of you.");
     if (c === 1) await say(E, "You do keep me. Just not in your head. In the book.");
@@ -1708,9 +1733,9 @@ async function epilogue() {
   await until(() => june.targetS == null); camFree(); face(wick, june);
   await say(J, "Hello. You must be Wick.");
   await say(W, "I am. ...I don't know you.");
-  await say(J, "No, you wouldn't. I'm June. Eli was my dad.");
+  await say(J, "No, you wouldn't. I'm June. Eli was my dad.", true);
   await say(J, "He wrote to me every month for thirty years. Half of every letter was about you.");
-  await say(J, "He said you wouldn't know me, and that I shouldn't mind. That you'd look at me like I was new.");
+  await say(J, "He said you wouldn't know me, and that I shouldn't mind. That you'd look at me like I was new.", true);
   const c = await choose(["Hello, June. I'm glad you came.", "He's in the book. All of him.", "Do you want to see what we built?"]);
   if (c === 0) await say(J, "He said you'd be glad. He was right about you.");
   if (c === 1) await say(J, "And he's in my letters. I brought them.");
