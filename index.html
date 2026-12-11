@@ -69,6 +69,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <style>
 #book{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(5,8,18,.62);padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
 .page{position:relative;background:var(--paper);background-image:repeating-linear-gradient(transparent 0 31px,#c9d6e6 31px 32px);background-position:0 18px;width:min(540px,100%);max-height:calc(100% - 80px);overflow:auto;border-radius:5px 14px 14px 5px;padding:18px 20px 24px 38px;box-shadow:0 20px 60px rgba(0,0,0,.5),inset 6px 0 0 #d9c39b;color:#2b2a3a;font:500 25px/32px Caveat,cursive;touch-action:pan-y;-webkit-user-select:text;user-select:text}
+.sketch{margin:14px -6px 18px -18px}.sketch img{display:block;width:100%;border-radius:3px;transform:rotate(-1.2deg);box-shadow:0 4px 14px rgba(0,0,0,.28)}
 .page::before{content:"";position:absolute;left:28px;top:0;bottom:0;width:1px;background:#e8a2a2}
 .ent{margin:0 0 4px}
 .lab{display:block;font:800 12px/16px Nunito,sans-serif;color:#a2865e;margin-top:8px}
@@ -1225,6 +1226,7 @@ function entryEl(e) {
   const d = document.createElement('div'); d.className = 'ent';
   if (e.gap) { d.className = 'gap'; d.textContent = e.gap; return d; }
   if (e.empty) { d.className = 'empty'; d.textContent = e.empty; return d; }
+  if (e.img) { d.className = 'sketch'; const im = new Image(); im.src = e.img; im.alt = e.alt || ''; d.appendChild(im); return d; }
   if (e.label) { const l = document.createElement('span'); l.className = 'lab'; l.textContent = e.label; d.appendChild(l); }
   const t = document.createElement('div'); if (e.eli) t.className = 'eh'; t.textContent = e.text; d.appendChild(t); return d;
 }
@@ -1649,6 +1651,7 @@ const STORY = [
     await narr("On the inside cover of the notebook, in shaky letters, it says: IF I STOP COMING, READ THE BACK.");
     await book([
       { label: 'At the back of the book, in Eli’s hand', eli: true, text: "Day 1. It woke up today and asked me what it was. I said a helper. That wasn't true. I just didn't want to be alone out here." },
+      { img: 'art/notebook_day1.jpg', alt: 'A page of pencil drawings: you, from the front and the side, with your lantern and joints drawn up close, and a little footbridge over a stream.' },
       { eli: true, label: 'Day 2', text: "It didn't know me. I knew that would happen. I didn't know it would feel like this. Then it read its own note and said my name, and I had to look at the water for a while." },
       { eli: true, label: 'Day 361', text: "I told it I remember enough for two. I think I said it for me." },
       { eli: true, label: 'Day 4,018', text: "It said it knows me without remembering me. I've been married, raised a girl, had friends since I was small. I'm not sure any of them knew me better." },
@@ -1792,6 +1795,7 @@ function frame(now) {
 }
 requestAnimationFrame(t => { last = t; frame(t); });
 const ready = () => { fade(0, 1500); $('loadMsg').style.display = 'none'; $('bBegin').disabled = false; $('bBegin').style.opacity = 1; };
+new Image().src = 'art/notebook_day1.jpg';
 Promise.race([loadPeople(), sleep(20000)]).then(() => {
   if (SCULPT.wick) WK.applyAO(wick.rig, SCULPT.wick.g.scene, SCULPT.wick.ao);
   if (applySculpt(eli.rig, 'eli', { hair: '#5a3d26' })) { setWorld(G.dayIdx || 4); }

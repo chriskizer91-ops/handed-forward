@@ -1,8 +1,7 @@
-import os
 import sys, time, json
 from playwright.sync_api import sync_playwright
 import subprocess, atexit
-_srv = subprocess.Popen(['python3', '-m', 'http.server', '8766'], cwd=os.path.abspath(os.path.join(os.path.dirname(__file__), '..')), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); atexit.register(_srv.kill); time.sleep(1)
+_srv = subprocess.Popen(['python3', '-m', 'http.server', '8766'], cwd='.', stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); atexit.register(_srv.kill); time.sleep(1)
 THREE=open('node_modules/three/build/three.module.min.js').read()
 HARN = r"""
 (() => {
@@ -56,6 +55,8 @@ with sync_playwright() as p:
         pg.click('#bBegin')
     t0=time.time(); last=''; n=0; day=-1; shotkeys=set()
     while time.time()-t0 < 2400:
+        if 'sketch' not in shotkeys and pg.evaluate("(()=>{const i=document.querySelector('#book .sketch img');if(!i||getComputedStyle(document.getElementById('book')).display==='none')return false;i.scrollIntoView({block:'center'});return i.complete&&i.naturalWidth>0})()"):
+            shotkeys.add('sketch'); time.sleep(1.0); pg.screenshot(path='shots/sketch.jpg', quality=75); print('SHOT sketch', flush=True)
         r = pg.evaluate(HARN)
         g = pg.evaluate("({d:__HF.G.dayIdx, t:__HF.G.time.toFixed(2), m:__HF.G.mode, obj:document.getElementById('obj').textContent, txt:document.getElementById('txt').textContent})")
         if g['d']!=day: day=g['d']; print('=== DAY', day, flush=True)

@@ -2,6 +2,8 @@
 
 ## Version 5.1 (Dec 11 2026)
 
+- New art made with Christopher, from Claude's prompts run through ChatGPT Images (requests and references in `art/art_requests.html`): reference sheets for young Eli, old Eli and June, to sculpt and paint the next versions of the people from, and a page of Eli's sketches of Wick and the first bridge.
+- Eli's sketch page now sits at the back of the notebook, right after his Day 1 entry, so on the last day Wick finds the drawings Eli made of him on the first.
 - Wick has baked soft shadowing: his 77 parts are exported from the viewer, unwrapped into one atlas in Blender, and Cycles bakes ambient occlusion from the whole figure standing on the ground. The cups around his joints, the gap under his head and his armpits now darken softly. His shapes are unchanged (checked part by part), so the gold seams sit exactly where they did. Scripts: `sculpt/export_wick.py`, `sculpt/bake_wick_ao.py`.
 - Eli and June re-sculpted: sloped shoulders and set-in sleeves, eyelids, smooth brows, hair and beards in irregular clumps and strands instead of even stripes, locks along the bottom of Eli's beard. June's hair now frames her face like a bob with a fringe, instead of a cut that crossed her eyes.
 
