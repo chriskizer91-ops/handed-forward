@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 4 (Dec 11 2026)
+
+- Wick rebuilt from scratch: glazed porcelain mended with raised gold seams, crazing in the glaze, a wax crown with drips, a braided wick, a flame that flickers, sparks and leans when he walks, a chest lantern with a glass dome and glowing coil, doll joints with brass rings, mitten hands, Eli's initial in gold on his back, and light leaking through the seams at night.
+- Wick's glaze and gold reflect the live sky.
+- New turntable viewer, `wick.html`.
+- Chimney rebuilt as a solid stack.
+
 ## Version 3 (Dec 11 2026)
 
 - Seasons and weather that follow Eli's life: spring, misty summer, autumn rain that clears when the tower is done, golden late autumn, snow on the last day, a frosty morning for June, spring after the ending.

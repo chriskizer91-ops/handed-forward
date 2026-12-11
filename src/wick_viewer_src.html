@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wick, a model study</title>
+<meta name="claude:search" content="A turntable viewer for Wick, the porcelain main character of the story game Handed Forward. Wick is a small glazed porcelain figure mended with gold seams, with a wax crown, a braided wick and a living flame on its head, and a glowing lantern in its chest. Drag to turn it, pinch to zoom, and switch between morning, dusk and night light.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a museum plate for one small, mended object
+   IDEA: a figure on a turntable plinth in a studio, lit three ways
+   PICTURE: Wick, large, filling the screen
+   COLOUR and TYPE: warm studio grey by day, deep blue at night; amber for Wick's light; Caveat for the name, Nunito for the plate
+   LAYOUT: full-bleed figure; name plate bottom left; three light chips and a walk chip at the bottom */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#1a1d26;font-family:Nunito,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<style>
+.plate{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:calc(84px + env(safe-area-inset-bottom));color:#f6efe2;max-width:min(360px,calc(100% - 36px));pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+.plate h1{font:700 clamp(48px,13vw,76px)/.9 Caveat,cursive;margin:0}
+.plate p{margin:6px 0 0;font-size:15px;line-height:1.5;color:#e6ddcd}
+.bar{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px}
+.chip{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(16,18,28,.55);color:#fff;font:700 15px Nunito,sans-serif;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.chip[aria-pressed=true]{background:#ffb347;color:#2a1a05;border-color:#ffb347}
+.chip:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.hint{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);color:#ffffffaa;font:600 13px Nunito,sans-serif;white-space:nowrap;transition:opacity 1s}
+</style>
+<div class="plate"><h1>Wick</h1><p>Glazed porcelain, mended with gold. A wax crown, a braided wick, and a little lantern in the chest. The light leaks through the mends at night.</p></div>
+<div class="hint" id="hint">Drag to turn. Pinch or scroll to look closer.</div>
+<div class="bar">
+  <button class="chip" data-l="morning" aria-pressed="true">Morning</button>
+  <button class="chip" data-l="dusk" aria-pressed="false">Dusk</button>
+  <button class="chip" data-l="night" aria-pressed="false">Night</button>
+  <button class="chip" id="walk" aria-pressed="false">Walk</button>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+{
+/*WICK_KIT*/
+const $ = id => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false });
+let PR = Math.min(devicePixelRatio || 1, 2);
+renderer.setPixelRatio(PR); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 0.02, 60);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.5, 1.6); composer.addPass(bloom); composer.addPass(new OutputPass());
+const kit = createWickKit(THREE);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+kit.setEnv(env);
+// studio backdrop: a soft gradient sphere
+const bgU = { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, spot: { value: new THREE.Color() } };
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: bgU,
+  vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'uniform vec3 top,bot,spot;varying vec3 vP;void main(){vec3 d=normalize(vP);vec3 c=mix(bot,top,smoothstep(-.3,.6,d.y));c+=spot*pow(max(dot(d,normalize(vec3(0.,.1,-1.))),0.),6.)*.6;gl_FragColor=vec4(c,1.);}' })));
+// plinth: a turned wooden disc with a brass rim
+const turn = new THREE.Group(); scene.add(turn);
+const wood = new THREE.MeshPhysicalMaterial({ color: 0x8a5a36, roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.2, envMap: env, envMapIntensity: 0.5 });
+const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.78, 0.12, 96), wood); pl.position.y = -0.06; pl.receiveShadow = true; turn.add(pl);
+const rim = new THREE.Mesh(new THREE.TorusGeometry(0.735, 0.012, 10, 120), new THREE.MeshPhysicalMaterial({ color: 0xe0b15c, metalness: 1, roughness: 0.3, envMap: env })); rim.rotation.x = Math.PI / 2; turn.add(rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 64), new THREE.MeshStandardMaterial({ color: 0x2a2e3a, roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.12; floor.receiveShadow = true; scene.add(floor);
+const wick = kit.makeWick(); turn.add(wick.root);
+// lights
+const hemi = new THREE.HemisphereLight(0xffffff, 0x404050, 0.6); scene.add(hemi);
+const key = new THREE.DirectionalLight(0xffffff, 2.5); key.position.set(2.2, 3.2, 2.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -1.2, right: 1.2, top: 1.6, bottom: -0.4, near: 0.5, far: 10 }); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.01; scene.add(key);
+const rimL = new THREE.DirectionalLight(0xffffff, 1.5); rimL.position.set(-2.5, 2, -2.5); scene.add(rimL);
+const LIGHTS = {
+  morning: { top: '#b9b2a8', bot: '#4e4a48', spot: '#fff1dc', key: ['#fff1dc', 2.0], rim: ['#cfe2ff', 1.3], hemi: 0.3, env: 1, night: 0, floor: '#3e3a36', exp: 0.78 },
+  dusk: { top: '#3d3a5c', bot: '#1c1a28', spot: '#ff9c5a', key: ['#ffa46a', 1.9], rim: ['#ff7a40', 2.4], hemi: 0.3, env: 0.55, night: 0.45, floor: '#2c2630', exp: 1.0 },
+  night: { top: '#0d1430', bot: '#05070f', spot: '#2a3a70', key: ['#8ea0ff', 0.35], rim: ['#6a7cff', 0.9], hemi: 0.12, env: 0.2, night: 1, floor: '#0c0f18', exp: 1.05 } };
+let night = 0, nightT = 0, curL = 'morning';
+function setLight(n) {
+  const L = LIGHTS[n]; curL = n; bgU.top.value.set(L.top); bgU.bot.value.set(L.bot); bgU.spot.value.set(L.spot);
+  key.color.set(L.key[0]); key.intensity = L.key[1]; rimL.color.set(L.rim[0]); rimL.intensity = L.rim[1]; hemi.intensity = L.hemi; nightT = L.night;
+  floor.material.color.set(L.floor); renderer.toneMappingExposure = L.exp;
+  Object.values(kit.materials).forEach(m => m.envMapIntensity = 0.75 * L.env); wood.envMapIntensity = 0.5 * L.env;
+  document.querySelectorAll('.chip[data-l]').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === n));
+}
+document.querySelectorAll('.chip[data-l]').forEach(b => b.onclick = () => setLight(b.dataset.l));
+let walking = false; $('walk').onclick = () => { walking = !walking; $('walk').setAttribute('aria-pressed', walking); };
+setLight('morning');
+// camera orbit
+const orb = { yaw: 0.5, pitch: 0.12, dist: 3.1, auto: true, vy: 0 };
+let drag = null, pinch = null;
+const cv = $('c');
+cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; orb.auto = false; cv.setPointerCapture(e.pointerId); $('hint').style.opacity = 0; });
+cv.addEventListener('pointermove', e => { if (!drag || drag.id !== e.pointerId || pinch) return; orb.vy = (e.clientX - drag.x) * 0.008; orb.yaw -= orb.vy; orb.pitch = Math.max(-0.15, Math.min(0.9, orb.pitch + (e.clientY - drag.y) * 0.005)); drag.x = e.clientX; drag.y = e.clientY; });
+cv.addEventListener('pointerup', () => { drag = null; setTimeout(() => orb.auto = true, 4000); });
+cv.addEventListener('wheel', e => { e.preventDefault(); orb.dist = Math.max(0.9, Math.min(5, orb.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
+cv.addEventListener('touchstart', e => { if (e.touches.length === 2) pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); }, { passive: true });
+cv.addEventListener('touchmove', e => { if (e.touches.length === 2 && pinch) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); orb.dist = Math.max(0.9, Math.min(5, orb.dist * pinch / d)); pinch = d; } }, { passive: true });
+cv.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; });
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setPixelRatio(PR); composer.setSize(w, h); bloom.setSize(Math.round(w * PR / 2), Math.round(h * PR / 2)); camera.aspect = w / h; camera.fov = w < h ? 40 : 30; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const actorState = { dim: 1, yaw: 0, moving: false };
+let last = performance.now(), ph = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; const T = now / 1000;
+  night += (nightT - night) * Math.min(1, dt * 3);
+  if (orb.auto) orb.yaw += dt * 0.25;
+  const look = new THREE.Vector3(0, orb.dist < 1.6 ? 0.95 : 0.62, 0);
+  camera.position.set(Math.sin(orb.yaw) * orb.dist * Math.cos(orb.pitch), look.y + Math.sin(orb.pitch) * orb.dist, Math.cos(orb.yaw) * orb.dist * Math.cos(orb.pitch));
+  camera.lookAt(look);
+  // pose
+  const r = wick; ph += dt * (walking ? 10 : 0); const sw = Math.sin(ph);
+  if (walking) { r.legL.rotation.x = sw * 0.6; r.legR.rotation.x = -sw * 0.6; r.armL.rotation.x = -sw * 0.48; r.armR.rotation.x = sw * 0.48; r.body.position.y = Math.abs(Math.cos(ph)) * 0.045; }
+  else { const br = Math.sin(T * 1.6) * 0.012; r.legL.rotation.x = r.legR.rotation.x = 0; r.armL.rotation.x = r.armR.rotation.x = 0.04 + br; r.body.position.y = br; }
+  r.armL.rotation.z = -0.08; r.armR.rotation.z = 0.08;
+  r.headG.rotation.y = Math.sin(T * 0.4) * 0.25; r.headG.rotation.x = Math.sin(T * 0.7) * 0.03; r.headG.rotation.z = Math.sin(T * 0.33) * 0.06;
+  actorState.moving = walking; actorState.yaw = wick.root.rotation.y + turn.rotation.y;
+  kit.updateWick(r, actorState, dt, T, night, camera);
+  composer.render(); requestAnimationFrame(frame);
+}
+requestAnimationFrame(t => { last = t; frame(t); });
+window.__V = { setLight, orb, wick, kit, scene, camera };
+}
+</script>
+</body>
+</html>

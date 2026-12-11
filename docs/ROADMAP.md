@@ -17,12 +17,14 @@ An earlier Claude, given free rein in a different game (*What the Map Forgot*), 
 - **Honesty about Wick.** Wick never claims feelings it can't know it has. Eli is warm; Wick is curious and plain-spoken.
 - **Phones first.** Christopher plays on a Pixel 7a. Everything has to work by tapping, and stay smooth there.
 
-## Where it stands (version 3, Dec 11 2026)
+## Where it stands (version 4, Dec 11 2026)
 
 - Sculpted islands with cliffs, beaches and a worn path. About 40,000 wind-blown grass blades that bend away from Wick, wildflowers, trees, rocks.
 - Water with shallow-to-deep colour, foam, sun glitter, and the lighthouse beam sweeping across it.
 - Painted sky with clouds, sun, stars and moon. Soft glow and a colour finish over everything.
-- Porcelain Wick with gold kintsugi seams, a flame that flickers, blinking eyes. Eli and June with faces, scarves and coats. Eli ages across the days.
+- **Wick, rebuilt as a finished character (version 4).** Glazed porcelain mended with raised gold seams, like kintsugi: the cracks are worked out on the surface by the graphics chip, with smooth calculated bumps instead of a texture, so they hold up at any distance. Faint crazing in the glaze. A wax crown with drips, a braided cotton wick with a charred tip, and a living flame that flickers, throws sparks and leans back when Wick walks. A chest lantern: brass bezel with rivets, a glass dome, a glowing coil and ember inside. Doll joints at the neck, shoulders, elbows, hips and knees, with brass rings. Mitten hands with thumbs. Eli's initial stamped in gold on Wick's back. At night, light leaks out through the gold seams. The glaze and gold reflect the live sky.
+- `wick.html` is a turntable viewer for Wick in morning, dusk and night light. `src/wick_kit.js` is the shared source for Wick; the game and the viewer each carry a copy of it, so change it in `src/` and paste it into both.
+- Eli and June have faces, scarves and coats. Eli ages across the days.
 - **Seasons and weather follow Eli's life:** spring for the first two days, a misty summer morning, autumn rain on the day of the tower (it clears when the tower is finished), golden late autumn for the light, snow on the last day, a clear frosty morning for June, and spring again once the story ends.
 - Conversation camera: when two people talk, the camera frames them both and leans toward whoever is speaking. Heads turn to look at each other; Eli gestures while he talks.
 - Footsteps that sound different on grass, wood, stone and the iron ladder. Rain and wind sounds. Music made in code.
@@ -33,12 +35,13 @@ An earlier Claude, given free rein in a different game (*What the Map Forgot*), 
 
 1. **Hear from Christopher's phone.** I can only test in a browser with no graphics chip. If the Pixel stutters, the first fixes are: fewer grass blades, smaller shadow map (2048 → 1024), bloom at quarter size.
 2. **Real cliffs.** The cliffs are a heightfield, so they stretch into vertical streaks, and the rocks on them look stuck on. Build a separate cliff band mesh around each island with stacked rock strata, overhangs and ledges, and remove the stuck-on rocks.
-3. **Faces that answer.** Give Eli a smile and a softer look for his big lines ("Is it, now", "I remember. That's enough for two", "I never once minded saying my name"). Let Wick's eyes widen at new things.
-4. **Wick writing.** At night, show Wick at the workbench writing by lamplight, and let the camera settle on that, before the notebook page opens.
-5. **Between the days.** Replace the black "Day 361" counters with short, wordless sequences: the island changing, roses climbing the fence, lanterns appearing, Eli's hair turning white, each with a glimpse of a different morning.
-6. **Music with themes.** A short melody for Wick, one for Eli, and an ending piece where they meet. The lighthouse motif already exists; build from it.
-7. **After the ending.** A chapter list to replay any day, and the full notebook (every note the player wrote, plus Eli's pages) readable from the title screen.
-8. **Small kindnesses.** A text-size option, a setting to turn off camera motion, and a way to skip text faster for people replaying.
+3. **Bring Eli up to Wick's level.** Wick now looks far more finished than Eli and June. Give them the same care: cloth with folds and stitching, hands with fingers, a better hat and beard, worn boots.
+4. **Faces that answer.** Give Eli a smile and a softer look for his big lines ("Is it, now", "I remember. That's enough for two", "I never once minded saying my name"). Let Wick's eyes widen at new things.
+5. **Wick writing.** At night, show Wick at the workbench writing by lamplight, and let the camera settle on that, before the notebook page opens.
+6. **Between the days.** Replace the black "Day 361" counters with short, wordless sequences: the island changing, roses climbing the fence, lanterns appearing, Eli's hair turning white, each with a glimpse of a different morning.
+7. **Music with themes.** A short melody for Wick, one for Eli, and an ending piece where they meet. The lighthouse motif already exists; build from it.
+8. **After the ending.** A chapter list to replay any day, and the full notebook (every note the player wrote, plus Eli's pages) readable from the title screen.
+9. **Small kindnesses.** A text-size option, a setting to turn off camera motion, and a way to skip text faster for people replaying.
 
 ## How to test
 
@@ -51,6 +54,6 @@ Look at the screenshots after every change. The headless browser is slow, so a f
 
 ## How the code is laid out
 
-Everything is in `index.html`, in this order: page styles and screens; renderer and post-processing; the walking path; terrain; sky, water and time of day; plants; buildings (workshop, bridge, stair, bench, lighthouse); things that appear between days; ambient life; characters; boat; sound; dialogue and notebook screens; camera and touch input; weather and seasons; the story, one function per day; the frame loop.
+Everything is in `index.html`. Wick's own code is the `createWickKit` block, the same as `src/wick_kit.js`. The rest is in this order: page styles and screens; renderer and post-processing; the walking path; terrain; sky, water and time of day; plants; buildings (workshop, bridge, stair, bench, lighthouse); things that appear between days; ambient life; characters; boat; sound; dialogue and notebook screens; camera and touch input; weather and seasons; the story, one function per day; the frame loop.
 
 The story is written as plain `async` functions (`STORY[0]` to `STORY[5]` and `epilogue`), using `say`, `narr`, `choose`, `writeNote`, `carry` and `useAt`. To change what someone says, edit the text there.

@@ -24,6 +24,8 @@ Christopher asked Claude to make a game with free rein: story, art, music, code.
 | Path | What it is |
 | --- | --- |
 | `index.html` | The whole game in one file: island, characters, music, story |
+| `wick.html` | A turntable viewer for Wick, in morning, dusk and night light |
+| `src/wick_kit.js` | The source for Wick, shared by the game and the viewer |
 | `docs/ROADMAP.md` | The plan, in Claude's words, for any future session that continues the work |
 | `docs/CHANGELOG.md` | What changed in each version |
 | `docs/screens/` | Screenshots from the latest test run |

@@ -1,0 +1,38 @@
+import os
+import sys, time, re
+from playwright.sync_api import sync_playwright
+THREE = open('node_modules/three/build/three.module.min.js').read()
+def serve_cdn(route):
+    u = route.request.url
+    if u.endswith('build/three.module.min.js'): return route.fulfill(body=THREE, content_type='application/javascript')
+    m = re.search(r'examples/jsm/(.*)$', u)
+    if m: return route.fulfill(body=open('node_modules/three/examples/jsm/' + m.group(1)).read(), content_type='application/javascript')
+    route.abort()
+# name: (light, yaw, pitch, dist, walk)
+SHOTS = {
+ 'full_morning': ('morning', 0.5, 0.12, 3.1, False),
+ 'face_morning': ('morning', 0.25, 0.08, 1.15, False),
+ 'back_morning': ('morning', 3.3, 0.2, 1.6, False),
+ 'full_dusk': ('dusk', -0.6, 0.1, 3.0, False),
+ 'face_night': ('night', 0.35, 0.05, 1.25, False),
+ 'full_night': ('night', 0.9, 0.15, 3.0, True),
+}
+which = sys.argv[1:] or list(SHOTS)
+os.makedirs('wshots', exist_ok=True)
+with sync_playwright() as p:
+    b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+    pg = b.new_page(viewport={'width': 412, 'height': 860}, device_scale_factor=1.5)
+    errs = []
+    pg.on('console', lambda m: errs.append(m.type + ': ' + m.text[:600]) if m.type in ('error',) else None)
+    pg.on('pageerror', lambda e: errs.append('PAGEERR ' + str(e)))
+    pg.route("https://cdn.jsdelivr.net/**", serve_cdn); pg.route('https://fonts.**', lambda r: r.abort())
+    pg.goto('file://' + os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'wick.html')))
+    try: pg.wait_for_function("window.__V", timeout=90000)
+    except Exception: print('NOLOAD', errs[:5]); sys.exit(1)
+    time.sleep(3)
+    for k in which:
+        l, yaw, pit, d, walk = SHOTS[k]
+        pg.evaluate(f"__V.setLight('{l}'); __V.orb.auto=false; __V.orb.yaw={yaw}; __V.orb.pitch={pit}; __V.orb.dist={d}; if(document.getElementById('walk').getAttribute('aria-pressed')!=='{str(walk).lower()}') document.getElementById('walk').click(); document.getElementById('hint').style.opacity=0;")
+        time.sleep(2.5); pg.screenshot(path=f'wshots/{k}.jpg', quality=85); print('shot', k)
+    print('ERR', errs[:4])
+    b.close()
