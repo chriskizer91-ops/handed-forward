@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 5 (Dec 11 2026)
+
+- Eli and June are now sculpted in Blender and baked: each is built as a high-poly sculpt of about 3.4 million triangles (faces with noses, brows, cheekbones and ears; beards and hair with strands; tweed with weave, seams, stitching, lapels and buttons; knit scarves; leather boots with laces and welts; a felt fedora with a band), then the colour, surface detail and shadowing are baked onto a game model of about 22,000 triangles with one 2048 texture set each.
+- Eli has two baked faces: the lines deepen from the day of the tower onward.
+- Sculpting and baking pipeline in `sculpt/build_people.py` (run it with Blender's Python module: `pip install bpy`).
+- Tests now serve the game from a local web server, because the models load as separate files.
+
 ## Version 4.1 (Dec 11 2026)
 
 - Wick's body rebuilt like a ball-jointed doll, so it looks like it could really move: tapered limbs whose ends cup the joint balls at the elbows, knees, wrists and ankles; shoulders seated in sockets in the body; hands with four fingers and a thumb; shaped feet; a torso that is widest at the chest so the arms hang clear of it.

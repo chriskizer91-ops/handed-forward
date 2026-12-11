@@ -1,6 +1,8 @@
 import os
 import sys, time, json
 from playwright.sync_api import sync_playwright
+import subprocess, atexit
+_srv = subprocess.Popen(['python3', '-m', 'http.server', '8766'], cwd=os.path.abspath(os.path.join(os.path.dirname(__file__), '..')), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); atexit.register(_srv.kill); time.sleep(1)
 THREE=open('node_modules/three/build/three.module.min.js').read()
 HARN = r"""
 (() => {
@@ -27,7 +29,6 @@ HARN = r"""
 })()
 """
 shots = sys.argv[1:]
-os.makedirs('shots', exist_ok=True)
 import re as _re
 def serve_cdn(route):
     u=route.request.url
@@ -45,7 +46,7 @@ with sync_playwright() as p:
     pg.route("https://cdn.jsdelivr.net/**", serve_cdn)
     pg.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
     pg.route('https://fonts.gstatic.com/**', lambda r: r.abort())
-    pg.goto('file://' + os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'index.html')))
+    pg.goto('http://localhost:8766/index.html')
     time.sleep(8); pg.screenshot(path='shots/00_title.jpg', quality=70)
     import os
     if os.environ.get('CONT'):

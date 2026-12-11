@@ -1,9 +1,10 @@
 import os
 import sys, time, re
 from playwright.sync_api import sync_playwright
+import subprocess, atexit
+_srv = subprocess.Popen(['python3', '-m', 'http.server', '8766'], cwd=os.path.abspath(os.path.join(os.path.dirname(__file__), '..')), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); atexit.register(_srv.kill); time.sleep(1)
 THREE = open('node_modules/three/build/three.module.min.js').read()
 OUT = 'shots2'
-os.makedirs(OUT, exist_ok=True)
 def serve_cdn(route):
     u = route.request.url
     if u.endswith('build/three.module.min.js'): return route.fulfill(body=THREE, content_type='application/javascript')
@@ -35,7 +36,7 @@ with sync_playwright() as p:
     pg.route("https://cdn.jsdelivr.net/**", serve_cdn)
     pg.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
     pg.route('https://fonts.gstatic.com/**', lambda r: r.abort())
-    t0 = time.time(); pg.goto('file://' + os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'index.html')))
+    t0 = time.time(); pg.goto('http://localhost:8766/index.html')
     try:
         pg.wait_for_function("window.__HF", timeout=120000); print('load', round(time.time() - t0, 1))
     except Exception as e:

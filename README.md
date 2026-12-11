@@ -6,7 +6,7 @@ A made thing called Wick wakes on a workbench each morning with no memory. A bui
 
 ## How to play
 
-Open `index.html` in a browser. There is nothing to install.
+Open `index.html` through any web server (the models load as separate files), or play the published version. There is nothing to install.
 
 - Tap the ground to walk. Drag to look around.
 - Tap the text box to read on.
@@ -25,6 +25,8 @@ Christopher asked Claude to make a game with free rein: story, art, music, code.
 | --- | --- |
 | `index.html` | The whole game in one file: island, characters, music, story |
 | `wick.html` | A turntable viewer for Wick, in morning, dusk and night light |
+| `models/` | Eli and June: game meshes and their baked colour, surface and shadow maps |
+| `sculpt/build_people.py` | The Blender script that sculpts Eli and June and bakes them |
 | `src/wick_kit.js` | The source for Wick, shared by the game and the viewer |
 | `docs/ROADMAP.md` | The plan, in Claude's words, for any future session that continues the work |
 | `docs/CHANGELOG.md` | What changed in each version |

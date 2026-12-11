@@ -100,6 +100,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 {
 const $ = id => document.getElementById(id);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -974,6 +975,45 @@ const pmrem = new THREE.PMREMGenerator(renderer); let envRT = null, envAt = -9, 
 function updEnv(force) { if (!force && (Math.abs(G.time - envAt) < 0.015 || performance.now() - envClock < 1500)) return; envAt = G.time; envClock = performance.now();
   envScene.userData.gnd.material.color.setRGB(0.25, 0.36, 0.2).multiplyScalar(0.25 + (1 - G.night) * 0.75); const old = envRT; envRT = pmrem.fromScene(envScene, 0, 1, 100); WK.setEnv(envRT.texture); if (old) old.dispose(); }
 const eli = actor(makePerson({ h: 1, coat: '#36586b', hair: '#5a3d26', beard: true, hat: true, scarf: '#b5553c' }), { speed: 2.8, side: 0.85 });
+
+// ---------------------------------------------------------------- sculpted people: low-poly game meshes with colour, normal and shadow detail
+// baked in Blender from high-poly sculpts (over 3 million triangles each). If the files can't load, the simple figures stay.
+const SCULPT = {};
+async function loadPeople() {
+  const tl = new THREE.TextureLoader();
+  const tex = (f, srgb) => new Promise(res => tl.load(f, t => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
+  const glb = f => new Promise(res => new GLTFLoader().load(f, g => res(g), undefined, () => res(null)));
+  const js = f => fetch(f).then(r => r.ok ? r.json() : null).catch(() => null);
+  await Promise.all(['eli', 'june'].map(async ch => {
+    const [g, meta, c, n, ao, nOld] = await Promise.all([glb(`models/${ch}.glb`), js(`models/${ch}.json`), tex(`models/${ch}_color.jpg`, true), tex(`models/${ch}_normal.jpg`), tex(`models/${ch}_ao.jpg`), ch === 'eli' ? tex('models/eli_normal_old.jpg') : null]);
+    if (g && meta && c && n) SCULPT[ch] = { g, meta, c, n, ao, nOld };
+  }));
+}
+function applySculpt(rig, ch, opts = {}) {
+  const S = SCULPT[ch]; if (!S) return false;
+  const strip = g => { for (const c of [...g.children]) if (c.isMesh) g.remove(c); };
+  [rig.body, rig.up, rig.headG, rig.legL, rig.legR, rig.armL, rig.armR].forEach(strip);
+  const mat = new THREE.MeshStandardMaterial({ map: S.c, normalMap: S.n, aoMap: S.ao, aoMapIntensity: 1, roughness: 0.86 });
+  const hairMat = mat.clone(); hairMat.color.set(opts.hair || '#ffffff'); hairMat.normalScale.set(0.6, 0.6); hairMat.roughness = 0.7;
+  const M = S.meta, hip = M.torso.pivot[1];
+  const groups = { head: rig.headG, hair: rig.headG, hat: rig.headG, torso: rig.up, scarf: rig.up, armL: rig.armL, armR: rig.armR, legL: rig.legL, legR: rig.legR };
+  rig.up.position.y = hip; rig.headG.position.set(0, M.head.pivot[1] - hip, 0);
+  rig.legL.position.set(...M.legL.pivot); rig.legR.position.set(...M.legR.pivot);
+  rig.armL.position.set(M.armL.pivot[0], M.armL.pivot[1] - hip, 0); rig.armR.position.set(M.armR.pivot[0], M.armR.pivot[1] - hip, 0);
+  S.g.scene.updateMatrixWorld(true);
+  const nodes = []; S.g.scene.traverse(o => { if (o.isMesh) nodes.push(o); });
+  for (const o of nodes) {
+    const nm = o.name.replace(/_\d+$/, ''); const grp = groups[nm]; if (!grp) continue;
+    const m = new THREE.Mesh(o.geometry, nm === 'hair' ? hairMat : mat); m.castShadow = true; m.receiveShadow = true; grp.add(m);
+  }
+  const eye = new THREE.MeshStandardMaterial({ color: 0x08070b, roughness: 0.06, metalness: 0 }), shine = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 20, 14), eye); e.position.set(sx * M.eye[0], M.eye[1], M.eye[2] - 0.006); rig.headG.add(e); const h = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 8, 6), shine); h.position.set(sx * M.eye[0] + 0.007, M.eye[1] + 0.009, M.eye[2] + 0.013); rig.headG.add(h); }
+  const handY = -(M.armR.pivot[1] - M.torso.pivot[1]) * 0 - 0.6;
+  if (rig.hammer) rig.hammer.position.y = handY; if (rig.cane) rig.cane.position.y = handY;
+  rig.hairMat = hairMat; rig.sculptMat = mat; rig.sculpt = S; rig.hip = hip;
+  return true;
+}
+
 const june = actor(makePerson({ h: 0.95, coat: '#8a3f45', hair: '#6b4428', long: true, skin: '#e2b08c', pants: '#3a3a4a', scarf: '#e0b04a' }), { speed: 2.9, side: -0.8 });
 june.rig.root.visible = false; june.visible = false;
 const ghostMat = new THREE.MeshBasicMaterial({ color: 0xcfe4ff, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
@@ -1284,6 +1324,7 @@ function setWorld(i) {
   ERA.forEach((g, k) => g.visible = k < e);
   const age = [0, 0, 1, 2, 3, 3][i];
   eli.rig.hairMat.color.set(['#5a3d26', '#6e5a48', '#9a9088', '#e4e0da'][age]);
+  if (eli.rig.sculpt && eli.rig.sculpt.nOld) eli.rig.sculptMat.normalMap = age >= 2 ? eli.rig.sculpt.nOld : eli.rig.sculpt.n;
   eli.stoop = [0, 0.05, 0.14, 0.3][age]; eli.speed = [2.8, 2.6, 2.0, 1.25][age]; eli.cane = age >= 3;
   boat.crate.visible = i === 4; G.allOpen = i >= 5;
 }
@@ -1741,7 +1782,13 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(t => { last = t; frame(t); });
-setTimeout(() => { fade(0, 1500); $('loadMsg').style.display = 'none'; $('bBegin').disabled = false; $('bBegin').style.opacity = 1; }, 300);
+const ready = () => { fade(0, 1500); $('loadMsg').style.display = 'none'; $('bBegin').disabled = false; $('bBegin').style.opacity = 1; };
+Promise.race([loadPeople(), sleep(20000)]).then(() => {
+  if (applySculpt(eli.rig, 'eli', { hair: '#5a3d26' })) { setWorld(G.dayIdx || 4); }
+  applySculpt(june.rig, 'june', { hair: '#6b4428' });
+  if (applySculpt(ghost, 'eli')) ghostify(ghost.root, ghostMat);
+  ready();
+});
 window.__HF = { setWeather, applySeason, WX, bloom, grade, composer, scene, renderer, camera, inter, D, G, wick, eli, CS, PATH, advance, runFrom, STORY, applyTime, setWorld, lamp, camTo, camFree, cam, timeTo };
 }
 </script>
