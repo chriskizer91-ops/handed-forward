@@ -105,8 +105,8 @@ def person(cfg):
     age = cfg['age']
     # ---------- head
     def head_low():
-        prof = [(0.19 * math.sin(t), 0.19 * 1.05 * math.cos(t)) for t in np.linspace(pi, 0, 30)]
-        V, F = lathe(prof, 48, sx=0.95)
+        prof = [(0.19 * math.sin(t), 0.19 * 1.05 * math.cos(t)) for t in np.linspace(pi, 0, 42)]
+        V, F = lathe(prof, 64, sx=0.95)
         y = V[:, 1]; V[:, 0] *= 1 - 0.13 * sm(-0.02, -0.19, y); V[:, 2] += 0.012 * sm(-0.05, -0.19, y) * (V[:, 2] > 0)
         return V, F
     E = cfg['eye']
@@ -120,11 +120,13 @@ def person(cfg):
             d -= 0.02 * gss(P, (s * E[0], E[1], E[2] + 0.02), (0.03, 0.022, 0.03))
             d += 0.01 * gss(P, (s * 0.1, -0.015, 0.14), (0.04, 0.03, 0.05))
             ear = gss(P, (s * 0.178, 0.0, -0.01), (0.03, 0.045, 0.035)); d += 0.03 * ear
+            ri = np.hypot(x - s * E[0], (y - E[1]) * 1.15); up_ = y > E[1] - 0.004
+            d += fr * np.exp(-((ri - 0.024) / 0.0075) ** 2) * np.where(up_, 0.010, 0.005)
+            d -= fr * 0.006 * np.exp(-((ri - 0.035) / 0.006) ** 2) * up_
         d += 0.012 * gss(P, (0, -0.15, 0.15), (0.04, 0.03, 0.04)) + 0.006 * gss(P, (0, -0.09, 0.18), (0.03, 0.012, 0.02))
         if fine:
             for s in (-1, 1):
                 d -= 0.006 * gss(P, (s * 0.012, -0.05, 0.19), (0.006, 0.004, 0.01))
-                ri = np.hypot(x - s * E[0], (y - E[1]) * 1.2); d += 0.0035 * np.exp(-((ri - 0.03) / 0.005) ** 2) * fr * (y > E[1] - 0.005)
                 ear2 = gss(P, (s * 0.19, 0.0, -0.005), (0.012, 0.026, 0.018)); d -= 0.012 * ear2
                 cx, cy = s * 0.105, 0.02; ang = np.arctan2(y - cy, x - cx); rr = np.hypot(x - cx, y - cy)
                 d -= a * 0.0016 * (np.cos(ang * 9) > 0.6) * sm(0.012, 0.02, rr) * sm(0.05, 0.03, rr) * (np.abs(x) > 0.09) * fr
@@ -147,6 +149,7 @@ def person(cfg):
         V, F = lathe(prof, 72, sx=0.95); y = V[:, 1]; V[:, 0] *= 1 - 0.13 * sm(-0.02, -0.19, y); V[:, 2] += 0.012 * sm(-0.05, -0.19, y) * (V[:, 2] > 0)
         S = V.copy(); Nn = S / np.linalg.norm(S, axis=1, keepdims=True); th = cfg['hairfn'](S); Sd = S + Nn * head_shape(S, Nn, False)[:, None]
         V = Sd + Nn * (th - 0.004)[:, None] + np.array([0, -1, 0]) * (cfg.get('beardDrop', 0) * gss(S, (0, -0.17, 0.12), (0.07, 0.04, 0.06)))[:, None]
+        V[:, 1] -= cfg.get('beardDrop', 0) * 0.7 * vnoise(np.c_[S[:, 0] * 45, S[:, 0] * 0, S[:, 2] * 45]) * sm(-0.11, -0.19, S[:, 1]) * (S[:, 2] > -0.05)
         hl = cfg.get('hairLen', 0); V[:, 1] -= hl * sm(0.0, -0.19, S[:, 1]) * sm(0.1, -0.02, S[:, 2]); V[:, [0, 2]] *= (1 + 0.25 * hl * sm(0.0, -0.19, S[:, 1]) * sm(0.1, -0.02, S[:, 2]))[:, None]
         keep = th > 0.003; F2 = [f for f in F if any(keep[i] for i in f)]
         used = sorted({i for f in F2 for i in f}); m = {o: n for n, o in enumerate(used)}
@@ -154,19 +157,25 @@ def person(cfg):
         bw = cfg['browW']
         for sx_ in (-1, 1):
             ex, ey, ez = cfg['eye']; pts = []
-            for t in np.linspace(-1, 1, 7):
+            for t in np.linspace(-1, 1, 15):
                 x_ = sx_ * (ex + t * 0.032); y_ = ey + 0.036 + 0.008 * (1 - t * t) - 0.004 * t * sx_ * sx_
                 z_ = np.sqrt(max(1e-6, (0.19 ** 2) - (x_ / 0.95) ** 2 - (y_ / 1.05) ** 2)) + 0.004
                 pts.append((x_, y_, z_))
             for a_, b_ in zip(pts[:-1], pts[1:]): parts.append(capsule(a_, b_, bw * (1.0 - 0.3 * abs(a_[0] - sx_ * ex) / 0.032), 8, 3))
         return join(parts)
+    def hair_strands(P):
+        # clumps and strands: 3D noise stretched along the fall of the hair (and waved by the curl), so there is no regular stripe
+        x, y, z = P.T; cu = cfg['hairCurl']; wv = 0.012 * np.sin(y * cu * 9 + 3 * fbm(P * 5, 2))
+        q = np.c_[(x + wv) * 34, y * 5, (z + wv) * 34]; cl = sm(0.3, 0.75, fbm(q, 4))
+        q2 = np.c_[(x + wv) * 150, y * 14, (z + wv) * 150] + 7.0; st = fbm(q2, 3)
+        return cl, st
     def hair_detail(P, N):
         x, y, z = P.T; u = np.arctan2(x, z)
-        w = fbm(P * 9, 3); g = np.sin(u * 70 + 14 * w + y * cfg['hairCurl']) * 0.55 + np.sin(u * 190 + 6 * w) * 0.45; d = 0.0007 * g + 0.006 * (fbm(P * 16, 3) - 0.5)
-        return d
+        cl, st = hair_strands(P)
+        return 0.0055 * (cl - 0.5) + 0.0016 * (st - 0.5) + 0.002 * (fbm(P * 13, 3) - 0.5)
     def hair_color(P):
-        x, y, z = P.T; u = np.arctan2(x, z); w = fbm(P * 9, 3); g = np.sin(u * 70 + 14 * w + y * cfg['hairCurl'])
-        c = np.tile(srgb('#d9d2c6'), (len(P), 1)); c *= (0.7 + 0.2 * (g * 0.5 + 0.5) + 0.25 * fbm(P * 25, 3))[:, None]; return c
+        cl, g = hair_strands(P)
+        c = np.tile(srgb('#d9d2c6'), (len(P), 1)); c *= (0.6 + 0.32 * cl + 0.12 * g + 0.08 * fbm(P * 20, 3))[:, None]; return c
     H['hair'] = dict(pivot=H['head']['pivot'], low=hair_low, shape=None, detail=hair_detail, color=hair_color, levels=3, uv=1.6)
     # ---------- hat
     if cfg.get('hat'):
@@ -206,6 +215,7 @@ def person(cfg):
         if fine:
             d += 0.003 * (x > 0) * (z > 0) * sm(0.008, 0.0, np.abs(x)) * (y < 0.3)
             d -= 0.004 * (z < 0) * np.exp(-(x / 0.004) ** 2) * (y < -0.05)
+            for s in (-1, 1): d -= 0.0025 * np.exp(-((np.hypot(np.hypot(x - s * cfg['shoulderX'], y - cfg['shoulderY']), z * 0.6) - 0.1) / 0.004) ** 2) * (np.abs(x) > 0.18)
             for s in (-1, 1): d -= 0.0015 * np.exp(-((np.abs(ang) - pi / 2) / 0.012) ** 2)
             d += 0.0012 * np.sin(y * 70 + ang * 3) * sm(0.15, 0.0, y) * sm(-0.15, 0.0, y) * (z < 0)
             for by in cfg['buttons']:
@@ -250,7 +260,7 @@ def person(cfg):
     for side, nm in ((-1, 'armL'), (1, 'armR')):
         def arm_low(side=side):
             L = cfg['armLen']
-            sleeve = lathe(resample([(0, -L + 0.08), (0.052, -L + 0.082), (0.076, -L + 0.088), (0.079, -L + 0.145), (0.073, -L + 0.165), (0.077, -0.33), (0.084, -0.18), (0.09, -0.05), (0.088, 0.02), (0.07, 0.07), (0, 0.09)], 32), 40)
+            sleeve = lathe(resample([(0, -L + 0.08), (0.052, -L + 0.082), (0.076, -L + 0.088), (0.079, -L + 0.145), (0.073, -L + 0.165), (0.077, -0.33), (0.084, -0.18), (0.09, -0.05), (0.088, 0.0), (0.076, 0.035), (0.046, 0.056), (0, 0.062)], 32), 40)
             parts = [sleeve]
             hy = -L + 0.02
             palm = lathe([(0.05 * math.sin(t), 0.054 * math.cos(t)) for t in np.linspace(pi, 0, 14)], 22, sx=0.58, sz=1.0); palm[0][:, 1] += hy; parts.append(palm)
@@ -314,19 +324,19 @@ CFG = {
      + 0.02 * gss(S, (0, -0.068, 0.19), (0.05, 0.011, 0.03))
      ),
    beardDrop=0.035, hairCurl=10, browW=0.0085, hat=True, hatCol='#4e3c2c', bandCol='#8a6a3a',
-   coatProf=[(0, -0.33), (0.335, -0.33), (0.345, -0.318), (0.33, -0.15), (0.305, 0.05), (0.3, 0.2), (0.318, 0.4), (0.33, 0.52), (0.322, 0.6), (0.27, 0.67), (0.16, 0.73), (0.08, 0.76), (0, 0.77)], coatSz=0.72,
+   coatProf=[(0, -0.33), (0.335, -0.33), (0.345, -0.318), (0.33, -0.15), (0.305, 0.05), (0.3, 0.2), (0.318, 0.4), (0.335, 0.5), (0.33, 0.56), (0.302, 0.63), (0.235, 0.69), (0.15, 0.74), (0.08, 0.762), (0, 0.772)], coatSz=0.72,
    coatCol='#36586b', buttonCol='#2a211b', buttons=(0.27, 0.15, 0.03), scarfR=0.135, scarfY=0.71, scarfTailX=0.085, scarfCol='#b5553c', scarfStripe='#e2c48a',
    armLen=0.6, shoulderX=0.272, shoulderY=0.565, trouserCol='#4a4036', bootCol='#3a2a20'),
  'june': dict(age=0.0, hip=0.84 * 0.95, eye=(0.064, 0.02, 0.152), skin='#e2b08c', flush='#e08a7a', lip='#c0625a', nose=0.022, brow=0.006,
    hairfn=lambda S: (
-     0.032 * sm(-0.2, -0.12, S[:, 1]) * sm(0.14, 0.02, S[:, 2]) * (1 - gss(np.c_[np.abs(S[:, 0]), S[:, 1:]], (0.18, 0.0, 0.02), (0.025, 0.04, 0.035)) * 0.0)
-     + 0.03 * sm(0.06, 0.11, S[:, 1]) * sm(0.2, 0.12, S[:, 2] * 0 + 0.12)
-     + 0.02 * sm(0.0, 0.06, S[:, 1]) * sm(0.19, 0.12, S[:, 2])
+     (0.03 * sm(-0.2, -0.12, S[:, 1]) + 0.012 * sm(0.0, 0.14, S[:, 1]))
+     * (1 - sm(0.02, 0.09, S[:, 2]) * (1 - sm(0.92, 1.1, ((np.abs(S[:, 0]) / 0.118) ** 2.6 + (np.abs(S[:, 1] + 0.035) / 0.114) ** 2.6) ** (1 / 2.6))))
+     * (1 - sm(-0.04, 0.03, S[:, 2]) * sm(-0.1, -0.14, S[:, 1]) * sm(0.13, 0.09, np.abs(S[:, 0])))
      ),
    beardDrop=0.0, hairCurl=4, browW=0.0055, hat=False, hairLen=0.2,
-   coatProf=[(0, -0.33 * 0.95), (0.35, -0.315), (0.362, -0.3), (0.34, -0.15), (0.3, 0.02), (0.285, 0.12), (0.305, 0.35), (0.295, 0.5), (0.24, 0.62), (0.155, 0.68), (0.085, 0.71), (0, 0.725)], coatSz=0.7,
+   coatProf=[(0, -0.33 * 0.95), (0.35, -0.315), (0.362, -0.3), (0.34, -0.15), (0.3, 0.02), (0.285, 0.12), (0.305, 0.35), (0.31, 0.48), (0.3, 0.54), (0.27, 0.6), (0.21, 0.655), (0.14, 0.695), (0.08, 0.715), (0, 0.725)], coatSz=0.7,
    coatCol='#8a3f45', buttonCol='#d9b46a', buttons=(0.25, 0.14, 0.03), scarfR=0.128, scarfY=0.675, scarfTailX=-0.08, scarfCol='#e0b04a', scarfStripe='#7a5a8a',
-   armLen=0.58, shoulderX=0.26, shoulderY=0.57, trouserCol='#3a3a4a', bootCol='#4a2e22'),
+   armLen=0.58, shoulderX=0.255, shoulderY=0.545, trouserCol='#3a3a4a', bootCol='#4a2e22'),
 }
 cfg = CFG[CH]
 PARTS = person(cfg)
