@@ -8,6 +8,7 @@ import numpy as np
 from math import pi
 
 CH = sys.argv[1] if len(sys.argv) > 1 else 'eli'
+HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
 os.makedirs(OUT, exist_ok=True)
 RES = int(os.environ.get('RES', 2048))
@@ -142,20 +143,45 @@ def person(cfg):
         lip = gss(P, (0, -0.092, 0.18), (0.028, 0.009, 0.03)); c = mixc(c, srgb(cfg['lip']), lip * 0.7)
         c *= (0.94 + 0.1 * fbm(P * 90, 3))[:, None]
         return c
+    def eyes_low():
+        parts = []
+        for s_ in (-1, 1):
+            v, f = lathe([(0.024 * math.sin(t), 0.024 * math.cos(t)) for t in np.linspace(pi, 0, 14)], 20)
+            # turn the lathe so its pole points forward (+z), then place it in the socket
+            v = np.c_[v[:, 0], v[:, 2], v[:, 1]]; f = [tuple(reversed(ff)) for ff in f]
+            v += np.array([s_ * E[0], E[1], E[2] - 0.006]); parts.append((v, f))
+        return join(parts)
+    def eyes_color(P):
+        x, y, z = P.T; c = np.tile(srgb('#efe8df'), (len(P), 1)); ex = np.abs(x) - E[0]; r = np.hypot(ex, y - E[1])
+        c[r < 0.011] = srgb('#6a4026'); c[r < 0.005] = srgb('#120c0a'); return c
     H['head'] = dict(pivot=(0, cfg['hip'] + 0.95, 0), low=head_low, shape=lambda P, N: head_shape(P, N, False), detail=lambda P, N: head_shape(P, N, True), color=head_color, levels=4, uv=2.0)
     # ---------- hair (and beard, brows): a shell lifted off the head where hair grows
     def hair_low():
-        prof = [(0.19 * math.sin(t), 0.19 * 1.05 * math.cos(t)) for t in np.linspace(pi, 0, 44)]
-        V, F = lathe(prof, 72, sx=0.95); y = V[:, 1]; V[:, 0] *= 1 - 0.13 * sm(-0.02, -0.19, y); V[:, 2] += 0.012 * sm(-0.05, -0.19, y) * (V[:, 2] > 0)
-        S = V.copy(); Nn = S / np.linalg.norm(S, axis=1, keepdims=True); th = cfg['hairfn'](S); Sd = S + Nn * head_shape(S, Nn, False)[:, None]
+        drawn = bool(os.environ.get('PAINT') and cfg.get('paint')); hair_keep = None
+        prof = [(0.19 * math.sin(t), 0.19 * 1.05 * math.cos(t)) for t in np.linspace(pi, 0, 64 if drawn else 44)]
+        V, F = lathe(prof, 104 if drawn else 72, sx=0.95); y = V[:, 1]; V[:, 0] *= 1 - 0.13 * sm(-0.02, -0.19, y); V[:, 2] += 0.012 * sm(-0.05, -0.19, y) * (V[:, 2] > 0)
+        S = V.copy(); Nn = S / np.linalg.norm(S, axis=1, keepdims=True); th = cfg['hairfn'](S)
+        if os.environ.get('PAINT') and cfg.get('paint'):
+            # hair, beard and brows grow where the drawing has them
+            sys.path.insert(0, os.path.join(HERE, 'paint')); from painter import drawn_hairness
+            hn = drawn_hairness(os.environ['PAINT'], E, cfg['paint']['eyeF'], cfg['paint']['eyeSX'], S, Nn, cfg['paint'].get('hairKind', 'dark'))
+            fr_ = sm(0.06, 0.13, S[:, 2]); brow_ = fr_ * sm(E[1] + 0.012, E[1] + 0.022, S[:, 1]) * sm(E[1] + 0.06, E[1] + 0.05, S[:, 1])
+            beard_ = sm(E[1] - 0.05, E[1] - 0.09, S[:, 1]) * sm(-0.08, 0.0, S[:, 2])
+            T_ = cfg['paint'].get('hairT', 0.021) + 0.012 * beard_ * (cfg.get('beardDrop', 0) > 0); T_ = T_ + (0.009 - T_) * brow_   # brows are thin
+            hs = cfg['paint'].get('_hs')
+            T_ = T_ + cfg['paint'].get('bob', 0) * sm(0.02, -0.1, S[:, 1]) * sm(0.08, 0.15, np.abs(S[:, 0]))   # a bob: fuller at the sides, down to the jaw
+            hn = hn * sm(cfg['paint'].get('hairBottom', -9) - 0.02, cfg['paint'].get('hairBottom', -9) + 0.01, S[:, 1])   # the bob ends at the jaw
+            lo_, hi_ = cfg['paint'].get('hairRamp', (0.35, 0.85)); th = T_ * sm(lo_, hi_, hn) - 0.012 * sm(lo_ + 0.05, lo_ - 0.2, hn); hair_keep = hn > 0.12
+            low_side = sm(-0.15, -0.18, S[:, 1]) * sm(0.1, 0.06, S[:, 2]) * (cfg.get('beardDrop', 0) > 0); th = th * (1 - low_side) - 0.012 * low_side   # never push hair out through the collar   # no hair: tucked just under the skin, so the hairline is a smooth curve
+        Sd = S + Nn * head_shape(S, Nn, False)[:, None]
         V = Sd + Nn * (th - 0.004)[:, None] + np.array([0, -1, 0]) * (cfg.get('beardDrop', 0) * gss(S, (0, -0.17, 0.12), (0.07, 0.04, 0.06)))[:, None]
         V[:, 1] -= cfg.get('beardDrop', 0) * 0.7 * vnoise(np.c_[S[:, 0] * 45, S[:, 0] * 0, S[:, 2] * 45]) * sm(-0.11, -0.19, S[:, 1]) * (S[:, 2] > -0.05)
         hl = cfg.get('hairLen', 0); V[:, 1] -= hl * sm(0.0, -0.19, S[:, 1]) * sm(0.1, -0.02, S[:, 2]); V[:, [0, 2]] *= (1 + 0.25 * hl * sm(0.0, -0.19, S[:, 1]) * sm(0.1, -0.02, S[:, 2]))[:, None]
-        keep = th > 0.003; F2 = [f for f in F if any(keep[i] for i in f)]
+        keep = (th > 0.003) | (drawn and hair_keep); F2 = [f for f in F if any(keep[i] for i in f)]
         used = sorted({i for f in F2 for i in f}); m = {o: n for n, o in enumerate(used)}
         parts = [(V[used], [tuple(m[i] for i in f) for f in F2])]
         bw = cfg['browW']
-        for sx_ in (-1, 1):
+        for sx_ in (() if (os.environ.get('PAINT') and cfg.get('paint')) else (-1, 1)):
             ex, ey, ez = cfg['eye']; pts = []
             for t in np.linspace(-1, 1, 15):
                 x_ = sx_ * (ex + t * 0.032); y_ = ey + 0.036 + 0.008 * (1 - t * t) - 0.004 * t * sx_ * sx_
@@ -176,6 +202,7 @@ def person(cfg):
     def hair_color(P):
         cl, g = hair_strands(P)
         c = np.tile(srgb('#d9d2c6'), (len(P), 1)); c *= (0.6 + 0.32 * cl + 0.12 * g + 0.08 * fbm(P * 20, 3))[:, None]; return c
+    H['eyes'] = dict(pivot=H['head']['pivot'], low=eyes_low, shape=None, detail=lambda P, N: 0 * P[:, 0], color=eyes_color, levels=2, uv=1.2)
     H['hair'] = dict(pivot=H['head']['pivot'], low=hair_low, shape=None, detail=hair_detail, color=hair_color, levels=3, uv=1.6)
     # ---------- hat
     if cfg.get('hat'):
@@ -268,7 +295,7 @@ def person(cfg):
                 ln = [0.046, 0.056, 0.054, 0.042][k]; a = np.array([0, hy - 0.035, fz]); b = a + np.array([-side * 0.016, -ln, fz * 0.15])
                 parts.append(capsule(a, b, 0.0135, 10, 4))
             parts.append(capsule((-side * 0.014, hy + 0.01, 0.036), (-side * 0.026, hy - 0.04, 0.058), 0.014, 10, 4))
-            V, F = join(parts); V[:, 2] += 0.05 * sm(-0.24, -0.52, V[:, 1]); V[:, 0] -= side * 0.012 * sm(-0.3, -0.6, V[:, 1]); return V, F
+            V, F = join(parts); V[:, 2] += 0.05 * sm(-0.24, -0.52, V[:, 1]); V[:, 0] -= side * 0.012 * sm(-0.3, -0.6, V[:, 1]); V[:, 0] += side * cfg.get('armFlare', 0) * np.maximum(0, -V[:, 1]); return V, F
         def arm_detail(P, N, side=side):
             x, y, z = P.T; L = cfg['armLen']; ang = np.arctan2(x, z); sl = y > -L + 0.085
             d = sl * (0.004 * np.sin(y * 90) * np.exp(-((y + L * 0.5) / 0.05) ** 2) * (z > 0) + 0.0007 * (np.sin(x * 900 + y * 900) * np.sin(x * 900 - y * 900) * 0.5 + 0.5) - 0.00035)
@@ -292,8 +319,8 @@ def person(cfg):
             trou = lathe(resample([(0.086, G + 0.2), (0.09, G + 0.24), (0.092, -0.4), (0.102, -0.15), (0.106, 0.0), (0.09, 0.05), (0, 0.06)], 26), 36)
             shaft = lathe(resample([(0, G + 0.06), (0.07, G + 0.065), (0.072, G + 0.12), (0.074, G + 0.24), (0.068, G + 0.25), (0, G + 0.25)], 12), 32)
             fv, ff = lathe([(0.06 * math.sin(t), 0.06 * math.cos(t)) for t in np.linspace(pi, 0, 14)], 28)
-            fv[:, 2] *= 1.9; fv[:, 1] *= 0.75; fv[:, 0] *= 0.98; fv += np.array([0, G + 0.055, 0.045]); fv[:, 1] = np.maximum(fv[:, 1], G + 0.018)
-            sole = lathe([(0, G), (0.06, G), (0.066, G + 0.006), (0.064, G + 0.02), (0, G + 0.02)], 28); sole[0][:, 2] *= 1.95; sole[0][:, 2] += 0.047
+            BL = cfg.get('bootLen', 1.0); fv[:, 2] *= 1.9 * BL; fv[:, 1] *= 0.75; fv[:, 0] *= 0.98; fv += np.array([0, G + 0.055, 0.045 * BL ** 2]); fv[:, 1] = np.maximum(fv[:, 1], G + 0.018)
+            sole = lathe([(0, G), (0.06, G), (0.066, G + 0.006), (0.064, G + 0.02), (0, G + 0.02)], 28); sole[0][:, 2] *= 1.95 * BL; sole[0][:, 2] += 0.047 * BL ** 2
             return join([trou, shaft, (fv, ff), sole])
         def leg_detail(P, N, side=side):
             x, y, z = P.T; G = -hip; tr = y > G + 0.2
@@ -312,7 +339,7 @@ def person(cfg):
             c[~tr] = b[~tr]; sole = (y < G + 0.021) & ~tr; c[sole] = srgb('#1c1816')
             lace = (~tr) & (z > 0.02) & (np.abs(x) < 0.028) & (y > G + 0.07) & (y < G + 0.24) & (np.sin((y + np.abs(x) * 1.5) * 220) > 0.5); c[lace] = srgb('#c9b08a')
             return c
-        H[nm] = dict(pivot=(side * 0.12, hip, 0), low=leg_low, shape=None, detail=leg_detail, color=leg_color, levels=3, uv=1.0)
+        H[nm] = dict(pivot=(side * cfg.get('legX', 0.12), hip, 0), low=leg_low, shape=None, detail=leg_detail, color=leg_color, levels=3, uv=1.0)
     return H
 
 CFG = {
@@ -323,20 +350,20 @@ CFG = {
      + 0.02 * sm(0.04, -0.02, S[:, 1]) * sm(-0.11, -0.06, S[:, 1]) * sm(0.13, 0.16, np.abs(S[:, 0])) * sm(-0.05, 0.0, S[:, 2]) * (1 - gss(np.abs(S) * np.array([1, 1, 1]), (0.18, 0.0, 0.0), (0.03, 0.05, 0.04)))
      + 0.02 * gss(S, (0, -0.068, 0.19), (0.05, 0.011, 0.03))
      ),
-   beardDrop=0.035, hairCurl=10, browW=0.0085, hat=True, hatCol='#4e3c2c', bandCol='#8a6a3a',
-   coatProf=[(0, -0.33), (0.335, -0.33), (0.345, -0.318), (0.33, -0.15), (0.305, 0.05), (0.3, 0.2), (0.318, 0.4), (0.335, 0.5), (0.33, 0.56), (0.302, 0.63), (0.235, 0.69), (0.15, 0.74), (0.08, 0.762), (0, 0.772)], coatSz=0.72,
-   coatCol='#36586b', buttonCol='#2a211b', buttons=(0.27, 0.15, 0.03), scarfR=0.135, scarfY=0.71, scarfTailX=0.085, scarfCol='#b5553c', scarfStripe='#e2c48a',
-   armLen=0.6, shoulderX=0.272, shoulderY=0.565, trouserCol='#4a4036', bootCol='#3a2a20'),
- 'june': dict(age=0.0, hip=0.84 * 0.95, eye=(0.064, 0.02, 0.152), skin='#e2b08c', flush='#e08a7a', lip='#c0625a', nose=0.022, brow=0.006,
+   beardDrop=0.06, hairCurl=10, browW=0.0085, hat=True, hatCol='#4e3c2c', bandCol='#8a6a3a',
+   coatProf=[(0, -0.33), (0.305, -0.33), (0.315, -0.318), (0.31, -0.15), (0.3, 0.05), (0.3, 0.2), (0.318, 0.4), (0.33, 0.5), (0.322, 0.56), (0.295, 0.63), (0.235, 0.69), (0.15, 0.74), (0.08, 0.762), (0, 0.772)], coatSz=0.72,
+   paint=dict(eyeF=((268.3, 176.7), (331.7, 176.7)), eyeSX=831.7), coatCol='#36586b', buttonCol='#2a211b', buttons=(0.27, 0.15, 0.03), scarfR=0.135, scarfY=0.71, scarfTailX=0.085, scarfCol='#b5553c', scarfStripe='#e2c48a',
+   armLen=0.6, shoulderX=0.272, shoulderY=0.55, armFlare=0.1, bootLen=1.3, trouserCol='#4a4036', bootCol='#3a2a20'),
+ 'june': dict(age=0.0, hip=0.84 * 0.95, eye=(0.059, 0.02, 0.152), paint=dict(eyeF=((266.7, 136.0), (324.0, 136.0)), eyeSX=813.3, hairKind='brown', hairT=0.034, bob=0.03, hairBottom=-0.13, hairRamp=(0.22, 0.55)), skin='#e2b08c', flush='#e08a7a', lip='#c0625a', nose=0.03, brow=0.006,
    hairfn=lambda S: (
      (0.03 * sm(-0.2, -0.12, S[:, 1]) + 0.012 * sm(0.0, 0.14, S[:, 1]))
      * (1 - sm(0.02, 0.09, S[:, 2]) * (1 - sm(0.92, 1.1, ((np.abs(S[:, 0]) / 0.118) ** 2.6 + (np.abs(S[:, 1] + 0.035) / 0.114) ** 2.6) ** (1 / 2.6))))
      * (1 - sm(-0.04, 0.03, S[:, 2]) * sm(-0.1, -0.14, S[:, 1]) * sm(0.13, 0.09, np.abs(S[:, 0])))
      ),
-   beardDrop=0.0, hairCurl=4, browW=0.0055, hat=False, hairLen=0.2,
-   coatProf=[(0, -0.33 * 0.95), (0.35, -0.315), (0.362, -0.3), (0.34, -0.15), (0.3, 0.02), (0.285, 0.12), (0.305, 0.35), (0.31, 0.48), (0.3, 0.54), (0.27, 0.6), (0.21, 0.655), (0.14, 0.695), (0.08, 0.715), (0, 0.725)], coatSz=0.7,
-   coatCol='#8a3f45', buttonCol='#d9b46a', buttons=(0.25, 0.14, 0.03), scarfR=0.128, scarfY=0.675, scarfTailX=-0.08, scarfCol='#e0b04a', scarfStripe='#7a5a8a',
-   armLen=0.58, shoulderX=0.255, shoulderY=0.545, trouserCol='#3a3a4a', bootCol='#4a2e22'),
+   beardDrop=0.0, hairCurl=4, browW=0.0055, hat=False, hairLen=0.03,
+   coatProf=[(0, -0.245), (0.3, -0.245), (0.31, -0.232), (0.3, -0.12), (0.285, -0.02), (0.262, 0.1), (0.235, 0.3), (0.222, 0.45), (0.208, 0.53), (0.18, 0.6), (0.135, 0.65), (0.085, 0.69), (0, 0.705)], coatSz=0.8,
+   coatCol='#8a3f45', buttonCol='#d9b46a', buttons=(0.25, 0.14, 0.03), scarfR=0.112, scarfY=0.735, scarfTailX=-0.075, scarfCol='#e0b04a', scarfStripe='#7a5a8a',
+   armLen=0.58, shoulderX=0.2, shoulderY=0.53, armFlare=0.17, legX=0.105, bootLen=1.35, trouserCol='#3a3a4a', bootCol='#4a2e22'),
 }
 cfg = CFG[CH]
 PARTS = person(cfg)
@@ -358,6 +385,47 @@ for nm, p in PARTS.items():
     log(nm, 'low', len(lo.data.polygons), 'faces | high', len(hi.data.polygons), 'faces')
 log('TOTAL high-poly triangles ~', total_hi * 2)
 
+# ------------------------------------------------------------------ paint from a reference sheet (front, side, back drawings)
+HEADG = ('head', 'hair', 'hat', 'eyes')
+def low_tris(skip=()):
+    out = []
+    for nm, lo in lows.items():
+        if nm in skip: continue
+        P, _ = getVN(lo); P = P + np.array(PARTS[nm]['pivot'])
+        for p in lo.data.polygons:
+            v = list(p.vertices)
+            for i in range(1, len(v) - 1): out.append(P[[v[0], v[i], v[i + 1]]])
+    return np.array(out)
+def paint_highs(sheet_path, parts=None):
+    sys.path.insert(0, os.path.join(HERE, 'paint')); from painter import Sheet
+    L = cfg['paint']; E = cfg['eye']; hp = PARTS['head']['pivot']
+    sh = Sheet(sheet_path, low_tris(), (E[0], hp[1] + E[1], E[2]), L['eyeF'], L['eyeSX'], head_occ=low_tris(('head', 'hair', 'eyes')))
+    log('sheet', os.path.basename(sheet_path), 'scale', round(sh.s, 1), 'head k', round(sh.k, 3))
+    for nm, hi in highs.items():
+        P, N = getVN(hi); base = (parts or PARTS)[nm]['color'](P)
+        rj = None
+        if nm in ('torso', 'scarf', 'armL', 'armR'):
+            # hair hanging over the coat in the drawing must not be painted onto the coat
+            def rj(c, old='old' in os.path.basename(sheet_path), kind=cfg['paint'].get('hairKind', 'dark')):
+                lum = c @ np.array([0.3, 0.55, 0.15]); sat = (c.max(1) - c.min(1)) / np.maximum(c.max(1), 1e-3)
+                if old: hairy = np.clip((0.32 - sat) / 0.08, 0, 1) * np.clip((lum - 0.3) / 0.08, 0, 1)
+                elif kind == 'brown': from painter import brown_hair; hairy = brown_hair(c.astype(np.float32))
+                else: hairy = np.clip((0.36 - lum) / 0.08, 0, 1) * (c[:, 2] < c[:, 0])
+                return 1 - hairy
+        col, w = sh.sample(P + np.array(PARTS[nm]['pivot']), N, nm in HEADG, np.clip(base, 0, 1) ** (1 / 2.2), w0=1e-4, reject=rj)
+        # where no drawing sees the surface, use the part's own painted colour (not the sculpt's placeholder)
+        good = w > 0.3
+        if good.sum() > 50:
+            bl = base.mean(1); fill = np.median(col[good], 0)[None, :] * np.clip(bl / max(np.median(bl), 1e-4), 0.7, 1.3)[:, None] ** 0.45
+            if nm in ('head', 'eyes'): fill = sh.straight_on(P + np.array(PARTS[nm]['pivot']), N, True)
+            col = (col * w[:, None] + fill * 0.06) / (w + 0.06)[:, None]
+        lin = np.clip(col, 0, 1) ** 2.2
+        lum = base.mean(1); f = np.clip(lum / max(np.median(lum), 1e-4), 0.75, 1.3) ** 0.35   # keep a little of the sculpt's fine weave
+        lin *= (1 + (f - 1) * np.clip(w, 0, 1))[:, None]
+        hi.data.color_attributes['Col'].data.foreach_set('color', np.c_[lin, np.ones(len(lin))].ravel())
+        log('painted', nm, f'{(w > 0.05).mean() * 100:.0f}% from the drawing')
+if os.environ.get('PAINT'): paint_highs(os.environ['PAINT'])
+
 if os.environ.get('PREVIEW'):
     import mathutils
     for lo in lows.values(): lo.hide_render = True
@@ -369,7 +437,7 @@ if os.environ.get('PREVIEW'):
         d = mathutils.Vector((0, 0, 1.3)) - ob.location; ob.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
     light((2.5, -3, 3.5), 700); light((-3, -1, 2), 250); light((0, 3, 2.5), 350)
     ex, ey, ez = cfg['eye']; hp = PARTS['head']['pivot']
-    for sx_ in (-1, 1):
+    for sx_ in (() if 'eyes' in PARTS else (-1, 1)):
         bpy.ops.mesh.primitive_uv_sphere_add(radius=0.022, location=tuple(T2B(np.array([[sx_ * ex + hp[0], ey + hp[1], ez + hp[2]]]))[0])); eb = bpy.context.active_object
         mm = bpy.data.materials.new('eye'); mm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.01, 0.008, 0.01, 1); mm.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.05; eb.data.materials.append(mm)
     cam = bpy.data.objects.new('C', bpy.data.cameras.new('C')); COL.objects.link(cam); SC.camera = cam
@@ -436,12 +504,18 @@ if CH == 'eli':
     setV(hi, P + N * (h2['detail'](P, N) - h2['shape'](P, N))[:, None]); highs['head'] = hi
     hi.hide_render = False; set_colors(hi, h2['color'](getVN(hi)[0]))
     SC.cycles.samples = 1; bake_pair('head', 'normal', old); save(old, os.path.join(OUT, f'{CH}_normal_old.png')); log('old head normal')
+    if os.environ.get('PAINT_OLD'):
+        for h in highs.values(): h.hide_render = False
+        paint_highs(os.environ['PAINT_OLD'], PARTS2)
+        cold = new_img('color_old', (0.5, 0.5, 0.5, 1), False)
+        for nm in lows: bake_pair(nm, 'color', cold)
+        save(cold, os.path.join(OUT, f'{CH}_color_old.png')); log('old colour')
 
 # ------------------------------------------------------------------ export the low-poly parts with their pivots
 bpy.ops.object.select_all(action='DESELECT')
 for lo in lows.values(): lo.select_set(True); lo.data.materials.clear()
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f'{CH}.glb'), export_format='GLB', use_selection=True, export_materials='NONE', export_tangents=True, export_normals=True, export_texcoords=True, export_yup=True, export_apply=False)
 meta = {nm: dict(pivot=PARTS[nm]['pivot'], tris=sum(len(p.vertices) - 2 for p in lows[nm].data.polygons)) for nm in lows}
-meta['_high_triangles'] = int(total_hi * 2); meta['eye'] = cfg['eye']
+meta['_high_triangles'] = int(total_hi * 2); meta['eye'] = cfg['eye']; meta['painted'] = bool(os.environ.get('PAINT'))
 json.dump(meta, open(os.path.join(OUT, f'{CH}.json'), 'w'), indent=1)
 log('done', meta['_high_triangles'], 'high-poly triangles')

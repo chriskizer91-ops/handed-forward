@@ -12,9 +12,9 @@ s.add(new THREE.HemisphereLight(0xcfe6ff,0x5a6a3a,0.9)); const sun=new THREE.Dir
 const g=new THREE.Mesh(new THREE.CircleGeometry(4,48),new THREE.MeshStandardMaterial({color:0x6f9a4a})); g.rotation.x=-Math.PI/2; g.receiveShadow=true; s.add(g);
 const tl=new THREE.TextureLoader(); const T=(f,srgb)=>{const t=tl.load(f); t.flipY=false; if(srgb) t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; return t;};
 const age=q.get('age')==='old';
-const mat=new THREE.MeshStandardMaterial({map:T(`out/${CH}_color.png`,true),normalMap:T(`out/${CH}_normal${age?'_old':''}.png`),aoMap:T(`out/${CH}_ao.png`),roughness:0.85});
+const mat=new THREE.MeshStandardMaterial({map:T(`out/${CH}_color${age?"_old":""}.png`,true),normalMap:T(`out/${CH}_normal${age?'_old':''}.png`),aoMap:T(`out/${CH}_ao.png`),roughness:0.85});
 if(q.get('ny')) mat.normalScale.set(1,+q.get('ny'));
-new GLTFLoader().load(`out/${CH}.glb`,gl=>{ gl.scene.traverse(o=>{ if(o.isMesh){ o.material=o.name.startsWith('hair')&&q.get('tint')?mat.clone():mat; o.castShadow=o.receiveShadow=true; }}); s.add(gl.scene); window.READY=1; });
+new GLTFLoader().load(`out/${CH}.glb`,gl=>{ gl.scene.traverse(o=>{ if(o.isMesh){ if(o.name.startsWith('hair')&&q.get('tint')){o.material=mat.clone();o.material.color.set('#'+q.get('tint'));}else o.material=mat; o.castShadow=o.receiveShadow=true; }}); s.add(gl.scene); window.READY=1; });
 const V=q.get('v')||'full'; const views={full:[[1.4,1.4,4.6],[0,1.05,0]],face:[[0.45,1.82,1.1],[0,1.78,0]],side:[[-2.2,1.6,2.6],[0,1.25,0]],back:[[-1,1.6,-3.6],[0,1.1,0]],boots:[[0.9,0.35,1.4],[0.1,0.2,0]],hand:[[1.0,0.95,1.1],[0.3,0.85,0]]};
 const [p,t]=views[V]; cam.position.set(...p); cam.lookAt(...t);
 (function f(){r.render(s,cam);requestAnimationFrame(f)})();

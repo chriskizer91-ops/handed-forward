@@ -993,8 +993,8 @@ async function loadPeople() {
   const glb = f => new Promise(res => new GLTFLoader().load(f, g => res(g), undefined, () => res(null)));
   const js = f => fetch(f).then(r => r.ok ? r.json() : null).catch(() => null);
   await Promise.all(['eli', 'june'].map(async ch => {
-    const [g, meta, c, n, ao, nOld] = await Promise.all([glb(`models/${ch}_mesh.json`), js(`models/${ch}.json`), tex(`models/${ch}_color.jpg`, true), tex(`models/${ch}_normal.jpg`), tex(`models/${ch}_ao.jpg`), ch === 'eli' ? tex('models/eli_normal_old.jpg') : null]);
-    if (g && meta && c && n) SCULPT[ch] = { g, meta, c, n, ao, nOld };
+    const [g, meta, c, n, ao, nOld, cOld] = await Promise.all([glb(`models/${ch}_mesh.json`), js(`models/${ch}.json`), tex(`models/${ch}_color.jpg`, true), tex(`models/${ch}_normal.jpg`), tex(`models/${ch}_ao.jpg`), ch === 'eli' ? tex('models/eli_normal_old.jpg') : null, ch === 'eli' ? tex('models/eli_color_old.jpg', true) : null]);
+    if (g && meta && c && n) SCULPT[ch] = { g, meta, c, n, ao, nOld, cOld };
   }));
   const [wg, wao] = await Promise.all([glb('models/wick_mesh.json'), tex('models/wick_ao.jpg')]);
   if (wg && wao) SCULPT.wick = { g: wg, ao: wao };
@@ -1004,23 +1004,25 @@ function applySculpt(rig, ch, opts = {}) {
   const strip = g => { for (const c of [...g.children]) if (c.isMesh) g.remove(c); };
   [rig.body, rig.up, rig.headG, rig.legL, rig.legR, rig.armL, rig.armR].forEach(strip);
   const mat = new THREE.MeshStandardMaterial({ map: S.c, normalMap: S.n, aoMap: S.ao, aoMapIntensity: 1, roughness: 0.86 });
-  const hairMat = mat.clone(); hairMat.color.set(opts.hair || '#ffffff'); hairMat.normalScale.set(0.6, 0.6); hairMat.roughness = 0.7;
+  const painted = !!S.meta.painted; // painted from the reference drawings: colours are already right, so no tint
+  const hairMat = mat.clone(); hairMat.color.set(painted ? '#ffffff' : (opts.hair || '#ffffff')); hairMat.normalScale.set(0.6, 0.6); hairMat.roughness = 0.7;
   const M = S.meta, hip = M.torso.pivot[1];
-  const groups = { head: rig.headG, hair: rig.headG, hat: rig.headG, torso: rig.up, scarf: rig.up, armL: rig.armL, armR: rig.armR, legL: rig.legL, legR: rig.legR };
+  const groups = { head: rig.headG, eyes: rig.headG, hair: rig.headG, hat: rig.headG, torso: rig.up, scarf: rig.up, armL: rig.armL, armR: rig.armR, legL: rig.legL, legR: rig.legR };
   rig.up.position.y = hip; rig.headG.position.set(0, M.head.pivot[1] - hip, 0);
   rig.legL.position.set(...M.legL.pivot); rig.legR.position.set(...M.legR.pivot);
   rig.armL.position.set(M.armL.pivot[0], M.armL.pivot[1] - hip, 0); rig.armR.position.set(M.armR.pivot[0], M.armR.pivot[1] - hip, 0);
   S.g.scene.updateMatrixWorld(true);
+  const eyeMat = mat.clone(); eyeMat.roughness = 0.12; eyeMat.normalScale.set(0.2, 0.2);
   const nodes = []; S.g.scene.traverse(o => { if (o.isMesh) nodes.push(o); });
   for (const o of nodes) {
     const nm = o.name.replace(/_\d+$/, ''); const grp = groups[nm]; if (!grp) continue;
-    const m = new THREE.Mesh(o.geometry, nm === 'hair' ? hairMat : mat); m.castShadow = true; m.receiveShadow = true; grp.add(m);
+    const m = new THREE.Mesh(o.geometry, nm === 'hair' ? hairMat : nm === 'eyes' ? eyeMat : mat); m.castShadow = true; m.receiveShadow = true; grp.add(m);
   }
   const eye = new THREE.MeshStandardMaterial({ color: 0x08070b, roughness: 0.06, metalness: 0 }), shine = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 20, 14), eye); e.position.set(sx * M.eye[0], M.eye[1], M.eye[2] - 0.006); rig.headG.add(e); const h = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 8, 6), shine); h.position.set(sx * M.eye[0] + 0.007, M.eye[1] + 0.009, M.eye[2] + 0.013); rig.headG.add(h); }
+  if (!M.eyes) for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 20, 14), eye); e.position.set(sx * M.eye[0], M.eye[1], M.eye[2] - 0.006); rig.headG.add(e); const h = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 8, 6), shine); h.position.set(sx * M.eye[0] + 0.007, M.eye[1] + 0.009, M.eye[2] + 0.013); rig.headG.add(h); }
   const handY = -(M.armR.pivot[1] - M.torso.pivot[1]) * 0 - 0.6;
   if (rig.hammer) rig.hammer.position.y = handY; if (rig.cane) rig.cane.position.y = handY;
-  rig.hairMat = hairMat; rig.sculptMat = mat; rig.sculpt = S; rig.hip = hip;
+  rig.hairMat = hairMat; rig.eyeMat = eyeMat; rig.sculptMat = mat; rig.sculpt = S; rig.hip = hip;
   return true;
 }
 
@@ -1334,7 +1336,9 @@ function setWorld(i) {
   const e = [0, 0, 1, 2, 3, 3][i]; G.era = [0, 0, 1, 2, 3, 4][i];
   ERA.forEach((g, k) => g.visible = k < e);
   const age = [0, 0, 1, 2, 3, 3][i];
-  eli.rig.hairMat.color.set(['#5a3d26', '#6e5a48', '#9a9088', '#e4e0da'][age]);
+  const S_ = eli.rig.sculpt;
+  if (S_ && S_.meta.painted) { const m = age >= 2 && S_.cOld ? S_.cOld : S_.c; eli.rig.sculptMat.map = m; eli.rig.hairMat.map = m; eli.rig.eyeMat.map = m; eli.rig.hairMat.color.set(age === 1 ? '#d8cfc6' : '#ffffff'); }
+  else eli.rig.hairMat.color.set(['#5a3d26', '#6e5a48', '#9a9088', '#e4e0da'][age]);
   if (eli.rig.sculpt && eli.rig.sculpt.nOld) eli.rig.sculptMat.normalMap = age >= 2 ? eli.rig.sculpt.nOld : eli.rig.sculpt.n;
   eli.stoop = [0, 0.05, 0.14, 0.3][age]; eli.speed = [2.8, 2.6, 2.0, 1.25][age]; eli.cane = age >= 3;
   boat.crate.visible = i === 4; G.allOpen = i >= 5;

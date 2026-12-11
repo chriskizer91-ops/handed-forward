@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 5.2 (Dec 11 2026)
+
+- Eli and June are now painted from the reference drawings. `sculpt/paint/painter.py` projects the front, side and back views onto the high-poly sculpts: each point takes colour from the views that face it, a depth test stops hidden surfaces from taking paint, the body is stretched row by row so its outline lands on the drawing's outline, and the head is lined up on the eyes. Unseen spots take the part's own painted colour.
+- Hair, beards and brows now grow where the drawings have hair: the hair shell is thick where the drawing shows hair and tucked just under the skin elsewhere, so hairlines are smooth curves.
+- Real eyes: eyeballs set in the sockets, painted from the drawings (whites, irises, highlight), glossier than the skin. The old black dots are used only for models without eyes.
+- Eli has two paint jobs, young and old; from the tower day on the game switches to the old one (white beard, deeper lines) along with the old face's normal map.
+- Shapes matched to the drawings: Eli's arms hang a little out, his coat narrows at the hem, bigger boots. June is redrawn as Eli's grown daughter (about 45): sloped shoulders, an A-line coat, a chin-length bob with a fringe and a grey streak, a snug scarf.
 ## Version 5.1 (Dec 11 2026)
 
 - New art made with Christopher, from Claude's prompts run through ChatGPT Images (requests and references in `art/art_requests.html`): reference sheets for young Eli, old Eli and June, to sculpt and paint the next versions of the people from, and a page of Eli's sketches of Wick and the first bridge.
