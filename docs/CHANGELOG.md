@@ -1,5 +1,9 @@
 # Changelog
 
+## Version 5.4 (Dec 17 2026)
+
+- `tools/build_single.py` packs the game and every file it loads into one `Handed Forward.html` that opens straight from a phone's downloads, with no web server. All file loads now go through one `ASSET()` lookup, so the same `index.html` works both ways.
+- `HANDOFF.md`: notes for another model doing a visual pass, saying what must stay (the story, the characters' designs, the quiet screen, phones first, one file) and what's open.
 ## Version 5.3 (Dec 11 2026)
 
 - Close-ups for the lines that matter: the camera cuts to the speaker's face for nine lines (Eli's first "Oh. You're up.", Wick's "What am I?", the naming, "You know my name.", "That's enough for two.", Eli on the bench at thirty years, and June's arrival). Mark any line with `say(who, text, true)`.

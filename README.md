@@ -6,7 +6,7 @@ A made thing called Wick wakes on a workbench each morning with no memory. A bui
 
 ## How to play
 
-Open `index.html` through any web server (the models load as separate files), or play the published version. There is nothing to install.
+Open `Handed Forward.html` (everything packed into one file; build it with `python3 tools/build_single.py`), or open `index.html` through any web server, or play the published version. There is nothing to install.
 
 - Tap the ground to walk. Drag to look around.
 - Tap the text box to read on.
@@ -23,7 +23,9 @@ Christopher asked Claude to make a game with free rein: story, art, music, code.
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | The whole game in one file: island, characters, music, story |
+| `index.html` | The whole game: island, characters, music, story (loads `models/` and `art/`) |
+| `HANDOFF.md` | Notes for another model doing a visual pass: what to keep, what's open |
+| `tools/build_single.py` | Packs the game and its files into one `Handed Forward.html` |
 | `wick.html` | A turntable viewer for Wick, in morning, dusk and night light |
 | `models/` | Eli and June: game meshes and their baked colour, surface and shadow maps |
 | `sculpt/build_people.py` | The Blender script that sculpts Eli and June and bakes them |

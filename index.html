@@ -95,6 +95,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
+// Files the game loads. In the single-file build (tools/build_single.py) they are packed into window.__HF_ASSETS at the end of the page; otherwise they load from models/ and art/.
+const ASSET = p => (window.__HF_ASSETS && window.__HF_ASSETS[p]) || p;
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -989,9 +991,9 @@ const eli = actor(makePerson({ h: 1, coat: '#36586b', hair: '#5a3d26', beard: tr
 const SCULPT = {};
 async function loadPeople() {
   const tl = new THREE.TextureLoader();
-  const tex = (f, srgb) => new Promise(res => tl.load(f, t => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
-  const glb = f => new Promise(res => new GLTFLoader().load(f, g => res(g), undefined, () => res(null)));
-  const js = f => fetch(f).then(r => r.ok ? r.json() : null).catch(() => null);
+  const tex = (f, srgb) => new Promise(res => tl.load(ASSET(f), t => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
+  const glb = f => new Promise(res => new GLTFLoader().load(ASSET(f), g => res(g), undefined, () => res(null)));
+  const js = f => fetch(ASSET(f)).then(r => r.ok ? r.json() : null).catch(() => null);
   await Promise.all(['eli', 'june'].map(async ch => {
     const [g, meta, c, n, ao, nOld, cOld] = await Promise.all([glb(`models/${ch}_mesh.json`), js(`models/${ch}.json`), tex(`models/${ch}_color.jpg`, true), tex(`models/${ch}_normal.jpg`), tex(`models/${ch}_ao.jpg`), ch === 'eli' ? tex('models/eli_normal_old.jpg') : null, ch === 'eli' ? tex('models/eli_color_old.jpg', true) : null]);
     if (g && meta && c && n) SCULPT[ch] = { g, meta, c, n, ao, nOld, cOld };
@@ -1229,7 +1231,7 @@ function entryEl(e) {
   const d = document.createElement('div'); d.className = 'ent';
   if (e.gap) { d.className = 'gap'; d.textContent = e.gap; return d; }
   if (e.empty) { d.className = 'empty'; d.textContent = e.empty; return d; }
-  if (e.img) { d.className = 'sketch'; const im = new Image(); im.src = e.img; im.alt = e.alt || ''; d.appendChild(im); return d; }
+  if (e.img) { d.className = 'sketch'; const im = new Image(); im.src = ASSET(e.img); im.alt = e.alt || ''; d.appendChild(im); return d; }
   if (e.label) { const l = document.createElement('span'); l.className = 'lab'; l.textContent = e.label; d.appendChild(l); }
   const t = document.createElement('div'); if (e.eli) t.className = 'eh'; t.textContent = e.text; d.appendChild(t); return d;
 }
@@ -1824,7 +1826,7 @@ function frame(now) {
 }
 requestAnimationFrame(t => { last = t; frame(t); });
 const ready = () => { fade(0, 1500); $('loadMsg').style.display = 'none'; $('bBegin').disabled = false; $('bBegin').style.opacity = 1; };
-new Image().src = 'art/notebook_day1.jpg';
+new Image().src = ASSET('art/notebook_day1.jpg');
 Promise.race([loadPeople(), sleep(20000)]).then(() => {
   if (SCULPT.wick) WK.applyAO(wick.rig, SCULPT.wick.g.scene, SCULPT.wick.ao);
   if (applySculpt(eli.rig, 'eli', { hair: '#5a3d26' })) { setWorld(G.dayIdx || 4); }
