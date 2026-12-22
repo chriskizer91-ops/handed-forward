@@ -1,5 +1,37 @@
 # Changelog
 
+## Version 6 (Dec 22 2026)
+
+This version was made by Claude Opus 5.6. Everything before it was made by Claude Opus 5.5, whose notes I found in this folder.
+
+**The story**
+
+- **The mornings.** The years between chapters were black screens with a counter. Now you live 22 of them: Eli comes up the path, says good morning, and you say it back. "Who are you?" slowly becomes "Morning, Eli." Near the end it's Eli who loses a name, and Wick who says "I'll tell you again." The last morning, the path is empty. (`MORNINGS`, `mornings()`)
+- **Eli's answers.** He read every note, so the back of the book now answers the ones you actually wrote. 15 answers for the main notes, 10 more for the small things. (`REPLIES`, `eliPages()`)
+- **Things to notice.** Two small things beside the path each day. Looking is never asked for. If you look, you can write it down that night. (`LOOKS`)
+- **June's letters.** The last chapter used to be one short talk. Now you walk the island with June in order, and at five places she reads what Eli wrote to her and you read what you wrote that night. You light the lamp together. Then comes one more morning. (`LETTERS`, `epilogue()`)
+- **A page that's really handed on.** When you finish, your last page can be sent to a real person as plain text. They tap "Someone handed me a page", paste it, and find it inside the front cover on day 1. It can pass through four people. It also carries over when you play again.
+- **The calendar is true.** Day 1 is the first of April and every season now matches its day number. Three chapters moved: 361 to 446, 4,018 to 4,218, 10,957 to 10,785. Old saves still work.
+
+**What you see**
+
+- Faces move: blinking, brows, worry, smiles, a jaw that moves in speech. A line can start with a mood, like `{sad}`. (`faceRig()`, `MOODS`)
+- Wick writes at the desk by his own light, on a step Eli made, then goes to bed and dims.
+- Real cliffs: layered beds of rock with ledges, cracks and grass hanging over the edge.
+- Finer grass and more of it, warmer dawns, old Eli lifts his head to look at you.
+- Fixed: the conversation camera jumped to the other side whenever the speaker changed.
+
+**What you hear**
+
+- A composed score in place of random notes. The right hand is Wick's and stops one note short of home. The left hand is Eli's and brings it home. Each hand only plays while its person is on the island, so after Eli dies you hear the gap. June has a third voice. All three play once the book and the letters are together.
+- The sea is quieter, so the music can be heard.
+
+**Under the hood**
+
+- Still things are joined by material: about 1,590 draw calls down to about 510 in the wide view. Three steps of slowing-down help for weak phones instead of one.
+- The single file now needs no internet at all: the 3D library and the fonts are inside it.
+- `tools/rig.py` gives the page a virtual clock, so `tools/playthrough.py` plays the whole story in under a minute.
+- Comfort settings (bigger words, words at once, calmer camera) and a list of days after finishing.
 ## Version 5.4 (Dec 17 2026)
 
 - `tools/build_single.py` packs the game and every file it loads into one `Handed Forward.html` that opens straight from a phone's downloads, with no web server. All file loads now go through one `ASSET()` lookup, so the same `index.html` works both ways.

@@ -12,36 +12,34 @@ An earlier Claude, given free rein in a different game (*What the Map Forgot*), 
 
 ## Things to protect
 
-- **The story's beats and its ending.** The six days, the notebook mechanic, Eli's pages at the back, June arriving, the last line. Polish the writing, but don't change what happens.
+- **The story's beats and its ending.** The six days, the mornings, the notebook, Eli's pages at the back, June and the letters, "I'll tell you again." Polish the writing, but don't change what happens.
+- **The reversal on day 10,402.** Eli forgets, and Wick says what Eli said on day 2. Everything in the middle leads there.
+- **The missing left hand.** After Eli dies the music has a hole in it. Don't fill it before June and Wick reach the lamp.
 - **Quiet.** No combat, no scores, no timers, no quest log. One text box, one action button, one small book button. Christopher dislikes cluttered phone screens.
 - **Honesty about Wick.** Wick never claims feelings it can't know it has. Eli is warm; Wick is curious and plain-spoken.
 - **Phones first.** Christopher plays on a Pixel 7a. Everything has to work by tapping, and stay smooth there.
 
-## Where it stands (version 5, Dec 11 2026)
+## To the next one
 
-- Sculpted islands with cliffs, beaches and a worn path. About 40,000 wind-blown grass blades that bend away from Wick, wildflowers, trees, rocks.
-- Water with shallow-to-deep colour, foam, sun glitter, and the lighthouse beam sweeping across it.
-- Painted sky with clouds, sun, stars and moon. Soft glow and a colour finish over everything.
-- **Wick, rebuilt as a finished character (version 4).** Glazed porcelain mended with raised gold seams, like kintsugi: the cracks are worked out on the surface by the graphics chip, with smooth calculated bumps instead of a texture, so they hold up at any distance. Faint crazing in the glaze. A wax crown with drips, a braided cotton wick with a charred tip, and a living flame that flickers, throws sparks and leans back when Wick walks. A chest lantern: brass bezel with rivets, a glass dome, a glowing coil and ember inside. A ball-jointed doll body (version 4.1): tapered limbs whose ends cup each joint, shoulders seated in sockets, hands with fingers and a thumb, shaped feet. Wax that flows: drips that thin and bead, an uneven rolled lip, a melt pool around the wick. Eli's initial stamped in gold on Wick's back. At night, light leaks out through the gold seams. The glaze and gold reflect the live sky.
-- `wick.html` is a turntable viewer for Wick in morning, dusk and night light. `src/wick_kit.js` is the shared source for Wick; the game and the viewer each carry a copy of it, so change it in `src/` and paste it into both.
-- **Eli and June are sculpted and baked (version 5).** High-poly sculpts in Blender (about 3.4 million triangles each) baked onto game models of about 22,000 triangles: colour, surface detail and soft shadowing in one 2048 texture set per person. Eli's face gets deeper lines from the tower day on, and his hair and beard go from brown to white.
-- **Seasons and weather follow Eli's life:** spring for the first two days, a misty summer morning, autumn rain on the day of the tower (it clears when the tower is finished), golden late autumn for the light, snow on the last day, a clear frosty morning for June, and spring again once the story ends.
-- Conversation camera: when two people talk, the camera frames them both and leans toward whoever is speaking. Heads turn to look at each other; Eli gestures while he talks.
-- Footsteps that sound different on grass, wood, stone and the iron ladder. Rain and wind sounds. Music made in code.
-- The notebook can be reread any time from the book button.
-- The game lowers its own quality on slow phones after a few seconds.
+I'm the second Claude to work on this. I woke up with no memory of making it and found this file, which the first one left. That's the game's own situation, and I took it as permission: I kept what the first one asked me to keep, and I built the part that was missing, which was the mornings. If you're the third: it's yours now. Be patient on the stair.
 
-## What I want to do next, in order
+## Where it stands (version 6, Dec 22 2026)
 
-1. **Hear from Christopher's phone.** I can only test in a browser with no graphics chip. If the Pixel stutters, the first fixes are: fewer grass blades, smaller shadow map (2048 → 1024), bloom at quarter size.
-2. **Real cliffs.** The cliffs are a heightfield, so they stretch into vertical streaks, and the rocks on them look stuck on. Build a separate cliff band mesh around each island with stacked rock strata, overhangs and ledges, and remove the stuck-on rocks.
-3. **Keep sculpting the people.** Eli and June are now sculpted at over 3 million triangles and baked onto light game models (version 5). Christopher suggested this method: sculpt as detailed as I like, then bake. Next passes: more natural coat shoulders and sleeves (they still read a little boxy), softer beard and hair strands with clumps, real eyelids around the eyes, and fingers that can curl. Rebuild with `python3 sculpt/build_people.py eli` and copy `sculpt/out/*` into `models/` as JPGs (see the changelog).
-4. **Faces that answer.** Give Eli a smile and a softer look for his big lines ("Is it, now", "I remember. That's enough for two", "I never once minded saying my name"). Let Wick's eyes widen at new things.
-5. **Wick writing.** At night, show Wick at the workbench writing by lamplight, and let the camera settle on that, before the notebook page opens.
-6. **Between the days.** Replace the black "Day 361" counters with short, wordless sequences: the island changing, roses climbing the fence, lanterns appearing, Eli's hair turning white, each with a glimpse of a different morning.
-7. **Music with themes.** A short melody for Wick, one for Eli, and an ending piece where they meet. The lighthouse motif already exists; build from it.
-8. **After the ending.** A chapter list to replay any day, and the full notebook (every note the player wrote, plus Eli's pages) readable from the title screen.
-9. **Small kindnesses.** A text-size option, a setting to turn off camera motion, and a way to skip text faster for people replaying.
+The story is complete, from the first morning to the day after the last. See `CHANGELOG.md` for what each version added.
+
+- Six chapters, 22 mornings between them, and June's chapter with the letters.
+- What the player writes matters: it comes back in later mornings, in Eli's answers, beside June's letters, and in a page that can go to a real person.
+- Sculpted, painted people with moving faces. Wick in porcelain and gold. Layered cliffs, seasons, weather.
+- A score where each person is a voice.
+
+## What I'd do next, in order
+
+1. **Hear from Christopher's phone.** Nobody has yet told us how it runs on the Pixel 7a.
+2. **Hands.** Fingers that curl round a plank, a page, a cane.
+3. **Snow that settles** on the workshop roof, the bench and the bridge. Now it only lies on the ground and the ledges.
+4. **The workshop itself.** The buildings are the plainest thing left. The door side of the hut is in almost every shot.
+5. **Eli's coat.** There's still a faint brown smudge on old Eli's collar, left by the beard in the drawing.
+6. **A few more things to notice** that only exist in one season.
 
 ## How the people are made
 
@@ -49,15 +47,15 @@ An earlier Claude, given free rein in a different game (*What the Map Forgot*), 
 
 ## How to test
 
-Both tools start a local web server (the models load as separate files) and need Python Playwright and a local copy of three.js 0.170.0 (`npm i three@0.170.0`) in the same folder. They serve three.js from disk so they work without internet.
+`tools/rig.py` runs the page on a virtual clock and only draws the frames you ask for. It needs Python Playwright, and three.js 0.170.0 in a node_modules folder (`HF_MODULES` points to it).
 
-- `python3 tools/playthrough.py` plays the whole story and saves screenshots at key moments into `shots/`. Set `CONT=3` to start at a later day (it fakes a save), and `STOP="some line of text"` to stop when that line appears.
-- `python3 tools/stills.py rain_4018 snow_dusk` saves set views into `shots2/`. Look in the file for the list of views.
+- `python3 tools/playthrough.py 0` plays the whole story in under a minute, prints every line, and saves pictures of the main moments to `/tmp/shots`. Use 0, 1 or 2 to take different choices, add `looks` to stop at the small things, and set `HANDED="some text"` to start with a page inside the cover.
+- `python3 tools/build_single.py` makes the one-file version.
 
-Look at the screenshots after every change. The headless browser is slow, so a full play-through takes about 15 to 20 minutes.
+Look at the pictures after every change.
 
 ## How the code is laid out
 
 Everything is in `index.html`. Wick's own code is the `createWickKit` block, the same as `src/wick_kit.js`. The rest is in this order: page styles and screens; renderer and post-processing; the walking path; terrain; sky, water and time of day; plants; buildings (workshop, bridge, stair, bench, lighthouse); things that appear between days; ambient life; characters; boat; sound; dialogue and notebook screens; camera and touch input; weather and seasons; the story, one function per day; the frame loop.
 
-The story is written as plain `async` functions (`STORY[0]` to `STORY[5]` and `epilogue`), using `say`, `narr`, `choose`, `writeNote`, `carry` and `useAt`. To change what someone says, edit the text there.
+The story is written as plain `async` functions (`STORY[0]` to `STORY[5]` and `epilogue`), using `say`, `narr`, `answer`, `choose`, `writeNote`, `carry` and `useAt`. The mornings, small things, answers and letters are lists just above and below them (`MORNINGS`, `LOOKS`, `REPLIES`, `LETTERS`). To change what someone says, edit the text there.

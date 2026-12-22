@@ -5,8 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Handed Forward</title>
 <meta name="claude:search" content="A short story game in 3D about a made helper named Wick who wakes each morning with no memory, and Eli, a builder who rows out to a small island every day for thirty years. You walk the island, carry planks and stones to build a bridge, a stair, a bench and a lighthouse, and each night write a note in a notebook for whoever wakes up next. Low-poly island at sea with sunsets, music and a handwritten notebook.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nanum+Pen+Script&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'Caveat';font-weight:500;font-display:swap;src:url(fonts/caveat-500.woff2) format('woff2')}
+@font-face{font-family:'Caveat';font-weight:700;font-display:swap;src:url(fonts/caveat-700.woff2) format('woff2')}
+@font-face{font-family:'Nanum Pen Script';font-weight:400;font-display:swap;src:url(fonts/nanum-pen.woff2) format('woff2')}
+@font-face{font-family:'Nunito';font-weight:600;font-display:swap;src:url(fonts/nunito-600.woff2) format('woff2')}
+@font-face{font-family:'Nunito';font-weight:700;font-display:swap;src:url(fonts/nunito-700.woff2) format('woff2')}
+@font-face{font-family:'Nunito';font-weight:800;font-display:swap;src:url(fonts/nunito-800.woff2) format('woff2')}
+</style>
 <style>
 /* VOICE: quiet, tender, a story told in a notebook at the edge of the sea
    IDEA: a keeper's notebook; every screen is either the island or a page of it
@@ -30,6 +36,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #title .small{font-size:13px;color:#b9b3a6}
 #title .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:8px 0 4px}
 .btn{padding:13px 28px;min-height:48px;border-radius:999px;border:0;background:var(--amber);color:#2a1a05;font:800 17px Nunito,sans-serif;box-shadow:0 6px 22px rgba(0,0,0,.35);cursor:pointer}
+#title .links{display:flex;gap:4px 18px;flex-wrap:wrap;justify-content:center}
+#title .links button{background:none;border:0;color:#cfc7b6;font:600 14px Nunito,sans-serif;min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff40;cursor:pointer}
 .btn.ghost{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25)}
 .btn:focus-visible,#choices button:focus-visible,.opt:focus-visible{outline:3px solid #fff;outline-offset:2px}
 </style>
@@ -38,7 +46,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
   <p>A made thing wakes each morning with no memory. A builder rows out to the island anyway. A notebook holds what they can't.</p>
   <p class="small" id="loadMsg">Building the island…</p>
   <div class="row"><button class="btn" id="bBegin" disabled style="opacity:.4">Begin</button><button class="btn ghost" id="bCont" hidden>Continue</button></div>
-  <p class="small">Tap the ground to walk. Drag to look around. Sound on. About 30 minutes.</p>
+  <p class="small">Tap the ground to walk. Drag to look around. Sound on. About 45 minutes.</p>
+  <div class="links"><button id="bHand">Someone handed me a page</button><button id="bDays" hidden>The days</button><button id="bEase">Comfort</button></div>
 </div>
 
 <style>
@@ -51,6 +60,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #more.on{opacity:1;animation:bob 1s infinite}
 @keyframes bob{50%{translate:0 3px}}
 #choices button{display:block;width:100%;text-align:left;margin-top:8px;padding:11px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;font:600 16px Nunito,sans-serif;min-height:46px;cursor:pointer}
+#choices .reply{background:rgba(255,179,71,.16);border-color:rgba(255,179,71,.55);color:#ffe0b0;font-weight:700}
 #choices button:hover{background:rgba(255,179,71,.18)}
 #act{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;white-space:nowrap}
 #bark{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100% - 30px);background:rgba(14,18,36,.72);color:#f4efe4;padding:8px 14px;border-radius:12px;font:600 15px Nunito,sans-serif;opacity:0;transition:opacity .5s;pointer-events:none;text-align:center}
@@ -60,6 +70,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #nb{position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(14,18,36,.5);color:#fff;display:none;place-items:center;cursor:pointer}
 </style>
 <div id="obj"></div>
+<div id="dayNo" aria-hidden="true"></div>
 <div id="bark"></div>
 <div id="box"><div id="who"></div><div id="txt"></div><div id="choices"></div><div id="more"></div></div>
 <button class="btn" id="act"></button>
@@ -87,6 +98,14 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #card{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;color:var(--paper);pointer-events:none;text-align:center;padding:20px}
 #cardT{font:700 clamp(46px,13vw,88px)/1 Caveat,cursive}
 #cardS{font:600 16px Nunito,sans-serif;opacity:.8;margin-top:12px;max-width:26em;line-height:1.5}
+#dayNo{position:fixed;z-index:3;top:calc(54px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff3dc;font:700 50px/1 Caveat,cursive;text-shadow:0 2px 20px rgba(5,8,18,.75),0 0 4px rgba(5,8,18,.5);opacity:0;transition:opacity .5s;pointer-events:none}
+.quote{font:500 23px/32px Caveat,cursive;color:#6a5a86;padding-left:14px;border-left:3px solid #d9c39b;margin-top:2px}
+.wide{display:block;width:100%;margin-top:12px;min-height:46px;border:0;border-radius:10px;background:#3b3550;color:#fff;font:800 15px Nunito,sans-serif;cursor:pointer}
+.wide.off{background:#e3d3b2;color:#5b4b33}
+.page textarea[hidden]{display:none!important}
+.page textarea{display:block;width:100%;min-height:130px;font:500 21px/28px Caveat,cursive;padding:10px;border:2px solid #c8b38c;border-radius:10px;background:#fffaf0;color:#2b2a3a;-webkit-user-select:text;user-select:text}
+.plain{font:600 15px/23px Nunito,sans-serif;color:#5b4b33;margin:4px 0 10px}
+.big #box{font-size:21px}.big #choices button{font-size:19px}.big .page{font-size:29px;line-height:32px}.big .eh{font-size:33px}.big .opt{font-size:29px;line-height:33px}.big #bark{font-size:18px}.big #obj{font-size:16px}.big .lab{font-size:14px}
 #fade{position:fixed;inset:0;background:#05070e;opacity:1;pointer-events:none;transition:opacity 1.1s}
 </style>
 <div id="book"><div class="page" id="page"></div><button class="btn" id="bookBtn">Close the book</button></div>
@@ -336,7 +355,8 @@ water.rotation.x = -Math.PI / 2; scene.add(water);
 const KEYS = [
   [0.00, '#060c22', '#1a2650', '#04070e', '#8ea0ff', 0.32, 0.28, '#0f3a4a', '#061a2c', '#3a4670', '#121a34'],
   [0.12, '#2a3878', '#ffb08a', '#1b2440', '#ffb27e', 0.9, 0.5, '#3c8f9a', '#1d4e70', '#ffd0b0', '#7a6a90'],
-  [0.26, '#4b8cda', '#ffe6c8', '#3b6f8f', '#ffe6c4', 2.6, 0.95, '#4fd6c8', '#1f6f93', '#ffffff', '#b4c2da'],
+  [0.185, '#2f6fd0', '#ffb27c', '#2c4f74', '#ffc796', 2.0, 0.8, '#48bdb8', '#1e6086', '#ffdcbc', '#8a92c8'],
+  [0.26, '#3f86de', '#ffdcb4', '#3b6f8f', '#ffe6c4', 2.6, 0.95, '#4fd6c8', '#1f6f93', '#ffffff', '#b4c2da'],
   [0.50, '#3a82d8', '#d3ecf8', '#3b6f8f', '#fffaf0', 3.0, 1.05, '#56dccb', '#1c6c95', '#ffffff', '#c2d0e4'],
   [0.70, '#5072c0', '#ffd7a0', '#3b5f80', '#ffc983', 2.5, 0.9, '#4cc3b6', '#1d5f88', '#fff0d8', '#c4a2a8'],
   [0.81, '#38458a', '#ff965a', '#2a3558', '#ff7a40', 1.8, 0.7, '#3f9aa0', '#1c4a72', '#ffae78', '#7a5682'],
@@ -370,8 +390,8 @@ function applyTime(t) {
 // ---------------------------------------------------------------- vegetation
 const windU = { uT: U.uT, uP: { value: V3() }, uW: { value: 1 } };
 const grass = (() => {
-  const g = new THREE.BufferGeometry(); const W = 0.055, pts = [], idx = [];
-  for (let k = 0; k <= 3; k++) { const y = k / 3, w = W * (1 - y * 0.92); pts.push(-w, y, 0, w, y, 0); }
+  const g = new THREE.BufferGeometry(); const W = 0.03, pts = [], idx = [];
+  for (let k = 0; k <= 3; k++) { const y = k / 3, w = W * (1 - Math.pow(y, 1.6) * 0.94), bend = y * y * 0.16; pts.push(-w, y, bend, w, y, bend); }
   for (let k = 0; k < 3; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setIndex(idx);
   g.setAttribute('normal', new THREE.Float32BufferAttribute(pts.map((v, i) => i % 3 === 1 ? 1 : 0), 3));
@@ -387,13 +407,13 @@ const grass = (() => {
       vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;`);
     s.fragmentShader = 'uniform vec3 uSC;uniform float uSA;varying float vH;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,uSC*(.45+.7*vH)*(.8+dot(diffuseColor.rgb,vec3(.6))),uSA);diffuseColor.rgb*=mix(.5,1.15,vH);').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);nonPerturbedNormal=normal;');
   };
-  const MAX = 42000; const im = new THREE.InstancedMesh(g, mat, MAX); im.receiveShadow = true; im.frustumCulled = false;
+  const MAX = 66000; const im = new THREE.InstancedMesh(g, mat, MAX); im.receiveShadow = true; im.frustumCulled = false;
   const o = new THREE.Object3D(), c = new THREE.Color(); let n = 0; seed = 31;
   const cols = ['#5a9a3e', '#7cb34a', '#97c25a', '#b7c96a', '#4c8a3a'].map(h => new THREE.Color(h));
-  for (let tries = 0; tries < 200000 && n < MAX; tries++) {
+  for (let tries = 0; tries < 330000 && n < MAX; tries++) {
     const x = TB.x0 + 6 + rnd() * (TB.sx - 12), z = TB.z0 + 6 + rnd() * (TB.sz - 12); const y = Hf(x, z);
     if (y < 0.95) continue;
-    const dens = fbm(x * 0.25, z * 0.25, 3); if (rnd() > 0.25 + dens * 0.9) continue;
+    const dens = fbm(x * 0.25, z * 0.25, 3); if (rnd() > 0.42 + dens * 0.9) continue;
     const sl = Math.abs(Hf(x + 0.3, z) - y) + Math.abs(Hf(x, z + 0.3) - y); if (sl > 0.18) continue;
     const pd = pathDist(x, z); if (pd < 0.5 + rnd() * 0.25) continue;
     if (Math.hypot(x + 17.8, z - 10.4) < 2.4 || Math.hypot(x - 1.8, z + 15.8) < 1.5) continue;
@@ -451,17 +471,60 @@ for (let i = 0; i < 160; i++) {
   const k = rnd(); if (k < 0.3) tree(x, y - 0.05, z, 0.85 + rnd() * 0.45, rnd() < 0.45 ? 0 : 1); else if (k < 0.5) boulder(x, y, z, 0.25 + rnd() * 0.5);
 }
 for (let i = 0; i < 40; i++) { const a = rnd() * 6.28, I = ISL[i % 3]; const r = I.R + 0.6 + rnd() * 2.2, x = I.c[0] + Math.cos(a) * r, z = I.c[1] + Math.sin(a) * r; const y = H(x, z); if (y > -0.4 && y < 0.6 && !nearPath(x, z, 1.5)) boulder(x, y, z, 0.3 + rnd() * 0.6, scene, false); }
-// rock outcrops and ledges breaking up the cliff faces
-seed = 57;
-for (const [I, n] of [[ISL[2], 90], [ISL[1], 26], [ISL[0], 40]]) for (let i = 0; i < n; i++) {
-  const a = rnd() * 6.283, yt = 0.7 + rnd() * (I.top - 0.9); if (yt < 0.6) continue;
-  let lo = I.R - 4, hi = I.R + 3; const cx = I.c[0], cz = I.c[1];
-  for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; if (Hf(cx + Math.cos(a) * m, cz + Math.sin(a) * m) > yt) lo = m; else hi = m; }
-  const x = cx + Math.cos(a) * (lo - 0.2), z = cz + Math.sin(a) * (lo - 0.2);
-  if (nearPath(x, z, 2.2) || (I === ISL[2] && Math.hypot(x - 9.6, z + 5.4) < 3.5)) continue;
-  const r = 0.3 + rnd() * (I.top > 3 ? 0.7 : 0.35); const b = boulder(x, yt, z, r, scene, rnd() < 0.15);
-  b.scale.set(1.1 + rnd() * 0.6, 0.75 + rnd() * 0.6, 0.9 + rnd() * 0.4); b.rotation.y = -a + (rnd() - 0.5) * 0.6;
-}
+// Cliffs: a separate skin of layered rock around each island. Beds of different hardness stick out or sit back, each bed is broken
+// into blocks, and the turf hangs over the top edge. It stands just outside the height field, so the stretched slope behind it never shows.
+const cliffs = (() => {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, flatShading: true });
+  mat.onBeforeCompile = sh => { sh.uniforms.uSnow = SEA.uSnow; sh.uniforms.uSC = SEA.uSC; sh.uniforms.uSA = SEA.uSA;
+    sh.vertexShader = 'varying vec3 vRP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRP=position;');
+    sh.fragmentShader = 'uniform float uSnow,uSA;uniform vec3 uSC;varying vec3 vRP;\n' + GLSL_NOISE + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 fn=normalize(cross(dFdx(vRP),dFdy(vRP)));float gn=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))*7.,0.,1.);
+      float along=atan(vRP.z+3.,vRP.x)*9.+vRP.x*.6;float grain=fbm(vec2(along*1.3,vRP.y*5.5))*.5+fbm(vec2(along*4.,vRP.y*13.))*.5;
+      float bed=smoothstep(.42,.5,abs(fract(vRP.y*2.3+fbm(vec2(along*.35,vRP.y*.4))*1.1)-.5));float crack=smoothstep(.055,.0,abs(noise(vec2(along*.9,vRP.y*1.1+7.))-.5))*(1.-abs(fn.y));
+      diffuseColor.rgb*=mix(1.,.62+.72*grain,1.-gn*.6);diffuseColor.rgb*=1.-(bed*.3+crack*.34)*(1.-gn);
+      diffuseColor.rgb=mix(diffuseColor.rgb,uSC*(.35+dot(diffuseColor.rgb,vec3(.5,.8,.3))),uSA*gn);
+      diffuseColor.rgb*=mix(.55,1.,smoothstep(-.1,.75,vRP.y+noise(vRP.xz*2.)*.3));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.96),uSnow*smoothstep(.35,.75,abs(fn.y))*smoothstep(.5,1.,vRP.y)*step(0.,1.));`); };
+  const cA = new THREE.Color('#8d8374'), cB = new THREE.Color('#b7aa92'), cC = new THREE.Color('#6b6359'), cD = new THREE.Color('#a58f74'), gr = new THREE.Color('#5f9040'), gr2 = new THREE.Color('#87a84c'), c = new THREE.Color();
+  const near = (x, y, z, r) => { for (const q of PATH.pts) { if (q.s > CS[14]) break; if (Math.hypot(q.p.x - x, q.p.z - z) < r && y > q.p.y - 0.75) return true; } return false; };
+  ISL.forEach((I, ii) => {
+    const big = I.top > 3, N = Math.round(I.R * 6.283 / (big ? 0.27 : 0.36)), base = -0.75;
+    const beds = []; { let y = base, k = 0; while (y < I.top - 0.35) { const h = (big ? 0.42 : 0.26) + hash2(k + ii * 31, 5) * (big ? 0.75 : 0.3); beds.push({ y0: y, y1: Math.min(I.top - 0.28, y + h), out: (hash2(k + ii * 31, 9) - 0.35) * (big ? 0.62 : 0.3), tone: hash2(k + ii * 31, 13), w: (big ? 1.0 : 0.7) + hash2(k + ii * 31, 17) * 1.5, off: hash2(k + ii * 31, 21) * 9 }); y += h; k++; } }
+    // rows: each bed gives a lower and an upper lip so ledges are real steps
+    const rows = []; for (const b of beds) { rows.push({ y: b.y0 + 0.02, b, e: 0 }); rows.push({ y: (b.y0 + b.y1) / 2, b, e: 0.05 }); rows.push({ y: b.y1 - 0.02, b, e: 0 }); }
+    rows.push({ y: I.top - 0.2, turf: 0.2 }, { y: I.top - 0.02, turf: 0.34 }, { y: I.top + 0.1, turf: 0.05 }, { y: I.top + 0.05, turf: -0.75 });
+    const P = [], C = [], lip = []; const idx = [];
+    const edge = a => { let r = I.R; for (let k = 0; k < 5; k++) { const x = I.c[0] + Math.cos(a) * r, z = I.c[1] + Math.sin(a) * r; r = I.R + (fbm(x * 0.11 + I.R * 3, z * 0.11) - 0.5) * 1.8; } return r; };
+    const E = []; for (let i = 0; i < N; i++) E.push(edge(i / N * 6.283185));
+    const seen = [];
+    for (let j = 0; j < rows.length; j++) for (let i = 0; i < N; i++) {
+      const q = rows[j], a = i / N * 6.283185, arc = a * I.R, rE = E[i]; const k = Math.pow(clamp((I.top - q.y) / (I.top - 0.42), 0, 1), 1 / 1.25); let e = -I.cw + k * I.cw;
+      const bay = (fbm(Math.cos(a) * I.R * 0.35 + 5, Math.sin(a) * I.R * 0.35 + ii * 9, 3) - 0.5) * (big ? 1.5 : 0.7); let y = q.y;
+      if (q.b) { const cell = Math.floor(arc / q.b.w + q.b.off), blk = hash2(cell, Math.floor(q.b.off * 50) + ii), f = arc / q.b.w + q.b.off - cell; const seam = Math.min(f, 1 - f) * q.b.w < 0.1 ? 0.13 : 0;
+        e += 0.34 + Math.max(0, bay) * (0.3 + k * 0.7) + Math.max(-0.12, q.b.out + (blk - 0.5) * (big ? 0.5 : 0.28)) * (0.45 + k * 0.55) - seam - q.e * -1; y += (hash2(cell, 77) - 0.5) * 0.07; }
+      else { e = -I.cw + 0.3 + q.turf + Math.max(0, bay) * 0.35 + (fbm(arc * 0.8, 3 + ii, 2) - 0.5) * 0.35 * (q.turf > 0 ? 1 : 0); y += (vnoise(arc * 1.7, 9) - 0.5) * (q.turf > 0.1 ? 0.22 : 0.02); }
+      let r = rE + e, x = I.c[0] + Math.cos(a) * r, z = I.c[1] + Math.sin(a) * r, hid = near(x, y, z, 1.15);
+      if (hid && q.b) { r = rE - I.cw + k * I.cw + 0.1; x = I.c[0] + Math.cos(a) * r; z = I.c[1] + Math.sin(a) * r; hid = false; }   // beside the stair and the bridge the rock lies flat
+      if (q.turf != null && q.turf < 0) y = Hf(x, z) - 0.06;
+      P.push(x, y, z); seen.push(hid ? 0 : 1); if (!q.b && q.turf > 0.3 && !hid) lip.push([x, y, z, a]);
+      if (q.b) { c.copy(cA).lerp(cB, q.b.tone).lerp(cD, hash2(Math.floor(arc / q.b.w + q.b.off), 3) * 0.45); c.lerp(cC, clamp(0.55 - k * 0.2 - q.b.out, 0, 0.6)); if (fbm(arc * 0.5, q.y * 0.9 + 20, 3) > 0.62 && q.y > 1.5) c.lerp(gr, 0.45); }
+      else c.copy(gr).lerp(gr2, vnoise(arc * 0.9, 4)).multiplyScalar(q.turf > 0.1 && q.turf < 0.3 ? 1.0 : 1.7);
+      if (q.b) c.multiplyScalar(1.28);
+      C.push(c.r, c.g, c.b);
+    }
+    for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < N; i++) { const i2 = (i + 1) % N, a = j * N + i, b = j * N + i2, d = a + N, e = b + N; if (!seen[a] || !seen[b] || !seen[d] || !seen[e]) continue; idx.push(a, d, b, b, d, e); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = mesh(g, mat, 0, 0, 0); m.material.side = THREE.DoubleSide; m.userData.cliff = ii;
+    // grass hanging over the edge
+    const per = big ? 11 : 8, gi = new THREE.InstancedMesh(grass.geometry, grass.material, lip.length * per); gi.receiveShadow = true; gi.frustumCulled = false; const o = new THREE.Object3D(); let n = 0; seed = 91 + ii;
+    const gc = ['#5a9a3e', '#7cb34a', '#97c25a', '#4c8a3a'].map(h => new THREE.Color(h));
+    for (const [x, y, z, a] of lip) for (let t = 0; t < per; t++) { const back = rnd() * 1.15 - 0.05, along2 = (rnd() - 0.5) * 0.3, ca = Math.cos(a), sa = Math.sin(a); const px = x - ca * back - sa * along2, pz = z - sa * back + ca * along2; if (pathDist(px, pz) < 0.75) continue; o.position.set(px, Math.max(y - 0.02, Hf(px, pz) - 0.05), pz); const out = Math.max(0, 1 - back * 2.2) * (0.5 + rnd() * 0.9); o.rotation.set(0, 0, 0); o.rotateOnWorldAxis(V3(-sa, 0, ca), 0); o.rotateOnAxis(V3(sa, 0, -ca), out); o.rotateY(rnd() * 6.3); o.scale.set(1.1 + rnd() * 0.6, 0.24 + rnd() * 0.26, 1); o.updateMatrix(); gi.setMatrixAt(n, o.matrix); gi.setColorAt(n, gc[Math.floor(rnd() * 4)]); n++; }
+    gi.count = n; scene.add(gi);
+  });
+  // fallen blocks at the foot of the big cliff
+  seed = 57; const I = ISL[2]; for (let i = 0; i < 46; i++) { const a = rnd() * 6.283, r = I.R + 0.9 + rnd() * 1.7, x = I.c[0] + Math.cos(a) * r, z = I.c[1] + Math.sin(a) * r, y = Hf(x, z); if (nearPath(x, z, 1.9) || y > 1) continue; const b = mesh(new THREE.BoxGeometry(0.4 + rnd() * 0.8, 0.3 + rnd() * 0.5, 0.4 + rnd() * 0.7), M(['#8d8374', '#a09580', '#75695c'][i % 3], { flatShading: true, roughness: 0.97 }), x, y + 0.08, z); b.rotation.set((rnd() - 0.5) * 0.7, rnd() * 3, (rnd() - 0.5) * 0.7); }
+  return true;
+})();
 // distant islands for depth
 for (let i = 0; i < 7; i++) { const a = -0.6 + i * 0.9 + rnd() * 0.3, r = 260 + rnd() * 120; const g = new THREE.ConeGeometry(30 + rnd() * 40, 14 + rnd() * 26, 9, 2); const p = g.attributes.position; for (let k = 0; k < p.count; k++) p.setY(k, p.getY(k) + (vnoise(p.getX(k) * 0.1, p.getZ(k) * 0.1) - 0.5) * 6); g.computeVertexNormals(); mesh(g, MF('#5f7f86'), Math.cos(a) * r, 4, Math.sin(a) * r, scene, false); }
 
@@ -527,6 +590,11 @@ const hut = new THREE.Group(); hut.position.copy(HUT); hut.lookAt(V3(-15.5, 1.2,
   mesh(new THREE.BoxGeometry(0.5, 0.4, 0.5), M('#c49a6a'), -2.3, 0.9, 1.0, hut).rotation.y = -0.2;
 }
 const bookMesh = (() => { const g = new THREE.Group(); g.position.set(0.95, 1.07, -0.55); g.rotation.y = 0.3; hut.add(g); mesh(new THREE.BoxGeometry(0.36, 0.05, 0.28), M('#7a3b2e'), 0, 0, 0, g); mesh(new THREE.BoxGeometry(0.34, 0.06, 0.26), M('#f1e6cc'), 0, 0.04, 0, g); return g; })();
+const deskStep = (() => { const g = new THREE.Group(); g.position.set(0.72, 0.21, 0.1); hut.add(g); mesh(plankGeo(0.62, 0.05, 0.46), M('#c18d58'), 0, 0.28, 0, g); for (const x of [-0.24, 0.24]) mesh(new THREE.BoxGeometry(0.05, 0.27, 0.4), M('#a97a48'), x, 0.135, 0, g); return g; })();   // so Wick can reach the workbench
+const openBook = (() => { const g = new THREE.Group(); g.position.set(0.7, 1.05, -0.47); g.rotation.y = 0.06; g.visible = false; hut.add(g); mesh(new THREE.BoxGeometry(0.58, 0.02, 0.36), M('#7a3b2e'), 0, 0.01, 0, g);
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 320; const x = cv.getContext('2d'); x.fillStyle = '#f3e8d2'; x.fillRect(0, 0, 256, 320); x.strokeStyle = '#c9d6e6'; for (let y = 34; y < 310; y += 20) { x.beginPath(); x.moveTo(10, y); x.lineTo(246, y); x.stroke(); } x.strokeStyle = '#4a4560'; x.lineWidth = 1.6; for (let y = 31; y < 230; y += 20) { x.beginPath(); let px = 26; x.moveTo(px, y); while (px < 150 + (y * 37) % 80) { px += 3 + Math.random() * 3; x.lineTo(px, y - Math.random() * 8); } x.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const pm = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 }), em = M('#f1e6cc');
+  for (const k of [-1, 1]) { const p = mesh(new THREE.BoxGeometry(0.27, 0.03, 0.34), [em, em, pm, em, em, em], k * 0.138, 0.035, 0, g); p.rotation.z = k * -0.07; } return g; })();
 const hutLampG = new THREE.Group(); hutLampG.position.set(-0.9, 1.95, -0.95); hut.add(hutLampG);
 mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.22, 8), new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffa040, emissiveIntensity: 2 }), 0, 0, 0, hutLampG, false);
 const hutGlow = glow(0xffb060, 1.4, hutLampG, 0, 0, 0, 0.6);
@@ -979,6 +1047,7 @@ function actor(rig, o = {}) {
   return Object.assign({ rig, s: 0, targetS: null, speed: 3.2, side: 0, dir: 1, yaw: 0, ph: 0, fixed: null, look: null, carry: null, hammerT: 0, stoop: 0, visible: true, moving: false, blink: 2 }, o);
 }
 const wick = actor(WK.makeWick(), { speed: 3.4 });
+{ const pc = new THREE.Group(); pc.position.set(0.02, -0.44, 0.05); pc.rotation.set(0.9, 0, -0.35); mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.2, 6), M('#e0a83a', { roughness: 0.6 }), 0, 0, 0, pc, false); mesh(new THREE.ConeGeometry(0.011, 0.03, 6), M('#3a2a20'), 0, -0.115, 0, pc, false).rotation.x = Math.PI; wick.rig.armR.add(pc); wick.rig.pencil = pc; pc.visible = false; }
 const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), sky.material));
 { const gnd = new THREE.Mesh(new THREE.CircleGeometry(40, 24), new THREE.MeshBasicMaterial({ color: 0x4f7a3a })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -3; envScene.add(gnd); envScene.userData.gnd = gnd; }
 const pmrem = new THREE.PMREMGenerator(renderer); let envRT = null, envAt = -9, envClock = 0;
@@ -1001,6 +1070,34 @@ async function loadPeople() {
   const [wg, wao] = await Promise.all([glb('models/wick_mesh.json'), tex('models/wick_ao.jpg')]);
   if (wg && wao) SCULPT.wick = { g: wg, ao: wao };
 }
+// Faces: the skin, beard and brows are nudged together by the same few shapes (brows up, worry, smile, jaw), and real eyelids close over the eyes.
+function faceRig(rig, M, ch) {
+  const [ex, ey, ez] = M.eye, my = ey - (ch === 'eli' ? 0.125 : 0.105), bump = (d, w) => { const t = Math.max(0, 1 - Math.abs(d) / w); return t * t * (3 - 2 * t); };
+  const shapes = [
+    (x, y, z) => [0, 0.013 * bump(Math.abs(x) - ex, 0.07) * bump(y - ey - 0.045, 0.036), 0],
+    (x, y, z) => { const b = bump(y - ey - 0.045, 0.036); return [0, (0.015 * bump(Math.abs(x) - 0.026, 0.04) - 0.007 * bump(Math.abs(x) - 0.1, 0.04)) * b, 0]; },
+    (x, y, z) => { const c = bump(Math.abs(x) - 0.042, 0.045) * bump(y - my, 0.04), k = bump(Math.abs(x) - 0.072, 0.05) * bump(y - ey + 0.06, 0.045); return [Math.sign(x) * 0.007 * c, 0.013 * c + 0.007 * k, 0.006 * k]; },
+    (x, y, z) => { const j = smooth(my + 0.012, my - 0.03, y); return [0, -0.017 * j, -0.004 * j]; }];
+  const parts = []; for (const m of rig.headG.children) if (m.isMesh && m.geometry.attributes.position.count > 200 && m.material !== undefined) parts.push(m);
+  rig.faceParts = [];
+  for (const m of parts) {
+    m.geometry.computeBoundingBox(); if (m.geometry.boundingBox.min.y > ey + 0.06) continue;   // the hat
+    const p = m.geometry.attributes.position, mt = shapes.map(f => { const a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const z = p.getZ(i), fr = smooth(0.02, 0.09, z); if (fr <= 0) continue; const d = f(p.getX(i), p.getY(i), z); a[i * 3] = d[0] * fr; a[i * 3 + 1] = d[1] * fr; a[i * 3 + 2] = d[2] * fr; } return new THREE.Float32BufferAttribute(a, 3); });
+    if (m.userData.eyes) continue; m.geometry = m.geometry.clone(); m.geometry.morphAttributes.position = mt; m.geometry.morphTargetsRelative = true; m.updateMorphTargets(); rig.faceParts.push(m);
+  }
+  const lidMat = new THREE.MeshStandardMaterial({ color: ch === 'eli' ? 0x74432c : 0x9c6a4b, roughness: 0.95, side: THREE.DoubleSide }); rig.lids = []; rig.lidMat = lidMat;
+  for (const sx of [-1, 1]) for (const low of [0, 1]) { const g = new THREE.SphereGeometry(0.0262, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2); const l = new THREE.Mesh(g, lidMat); l.position.set(sx * ex, ey, ez - 0.006); if (low) l.scale.y = -1; l.userData.low = low; rig.headG.add(l); rig.lids.push(l); }
+  rig.face = { brow: 0, worry: 0, smile: 0, jaw: 0, lid: 0, bl: 2 };
+}
+function updFace(a, dt, now) {
+  const r = a.rig, f = r.face; if (!f) return; const m = a.mood || {}, k = Math.min(1, dt * 7);
+  for (const n of ['brow', 'worry', 'smile', 'lid']) f[n] += ((m[n] || 0) - f[n]) * k;
+  const jt = a.talking ? Math.max(0, Math.sin(now * 13) * 0.55 + Math.sin(now * 21.7) * 0.35 + 0.15) : 0; f.jaw += (jt - f.jaw) * Math.min(1, dt * 16);
+  f.bl -= dt; if (f.bl < 0) f.bl = 1.8 + Math.random() * 3.6; const blink = f.bl < 0.15 ? Math.sin(f.bl / 0.15 * Math.PI) : 0;
+  const c = Math.max(f.lid, blink);
+  for (const l of r.lids) { const open = l.userData.low ? 1.0 : -0.95, shut = l.userData.low ? 0.42 : 0.42; const cc = l.userData.low ? Math.max(f.smile * 0.45, blink * 0.8) : c; l.rotation.x = l.userData.low ? lerp(open, 0.35, cc) : lerp(open, shut, cc); }
+  const v = [f.brow, f.worry, Math.max(0, f.smile), f.jaw]; for (const p of r.faceParts) for (let i = 0; i < 4; i++) p.morphTargetInfluences[i] = v[i];
+}
 function applySculpt(rig, ch, opts = {}) {
   const S = SCULPT[ch]; if (!S) return false;
   const strip = g => { for (const c of [...g.children]) if (c.isMesh) g.remove(c); };
@@ -1018,12 +1115,13 @@ function applySculpt(rig, ch, opts = {}) {
   const nodes = []; S.g.scene.traverse(o => { if (o.isMesh) nodes.push(o); });
   for (const o of nodes) {
     const nm = o.name.replace(/_\d+$/, ''); const grp = groups[nm]; if (!grp) continue;
-    const m = new THREE.Mesh(o.geometry, nm === 'hair' ? hairMat : nm === 'eyes' ? eyeMat : mat); m.castShadow = true; m.receiveShadow = true; grp.add(m);
+    const m = new THREE.Mesh(o.geometry, nm === 'hair' ? hairMat : nm === 'eyes' ? eyeMat : mat); m.castShadow = nm !== 'eyes'; m.receiveShadow = true; m.userData.eyes = nm === 'eyes'; grp.add(m);
   }
   const eye = new THREE.MeshStandardMaterial({ color: 0x08070b, roughness: 0.06, metalness: 0 }), shine = new THREE.MeshBasicMaterial({ color: 0xffffff });
   if (!M.eyes) for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 20, 14), eye); e.position.set(sx * M.eye[0], M.eye[1], M.eye[2] - 0.006); rig.headG.add(e); const h = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 8, 6), shine); h.position.set(sx * M.eye[0] + 0.007, M.eye[1] + 0.009, M.eye[2] + 0.013); rig.headG.add(h); }
   const handY = -(M.armR.pivot[1] - M.torso.pivot[1]) * 0 - 0.6;
   if (rig.hammer) rig.hammer.position.y = handY; if (rig.cane) rig.cane.position.y = handY;
+  if (rig.headG === eli.rig.headG || rig.headG === june.rig.headG) faceRig(rig, M, ch);
   rig.hairMat = hairMat; rig.eyeMat = eyeMat; rig.sculptMat = mat; rig.sculpt = S; rig.hip = hip;
   return true;
 }
@@ -1066,6 +1164,7 @@ function updActor(a, dt) {
   if (pose === 'stand') { const br = Math.sin(now * 1.6 + a.speed) * 0.012; bob = br; aL = aR = 0.04 + br; }
   if (pose === 'walk') { lL = sw * 0.62; lR = -sw * 0.62; aL = -sw * 0.48; aR = sw * 0.48; bob = Math.abs(Math.cos(a.ph)) * 0.045; }
   if (pose === 'sit') { lL = lR = -1.45; aL = aR = -0.4; }
+  if (pose === 'write') { aL = -0.95; aR = -1.12 + Math.sin(now * 9) * 0.03 * (Math.sin(now * 1.3) > -0.4 ? 1 : 0); aZ = -0.12; bob = Math.sin(now * 1.6) * 0.006; }
   if (pose === 'climb' || pose === 'climbing') { lL = -0.5 + sw * 0.4; lR = -0.5 - sw * 0.4; aL = -2.6 + sw * 0.3; aR = -2.6 - sw * 0.3; aZ = 0; }
   if (a.carry && pose !== 'climb' && pose !== 'climbing') { aL = aR = -1.2; aZ = 0; }
   if (a.talking && pose === 'stand' && !a.carry && r.kind === 'person') { aR = -0.35 + Math.sin(now * 2.7) * 0.22; aL = 0.02 + Math.sin(now * 1.9 + 1) * 0.06; }
@@ -1080,13 +1179,17 @@ function updActor(a, dt) {
     let hy = 0; const tg = a.look && !a.moving ? (a.look.isVector3 ? a.look : a.look.rig.root.position) : null;
     if (tg && pose !== 'lie') { const d = tg.clone().sub(R.position); let w = Math.atan2(d.x, d.z) - a.yaw; while (w > Math.PI) w -= Math.PI * 2; while (w < -Math.PI) w += Math.PI * 2; hy = clamp(w, -0.9, 0.9); }
     r.headG.rotation.y += (hy - r.headG.rotation.y) * Math.min(1, dt * 6);
-    const hx = a.talking ? Math.sin(now * 8.5) * 0.045 - 0.03 : Math.sin(now * 0.7 + a.speed) * 0.02;
+    const hx = -(a.stoop || 0) * 0.85 + (a.talking ? Math.sin(now * 8.5) * 0.045 - 0.03 : Math.sin(now * 0.7 + a.speed) * 0.02);
     r.headG.rotation.x += (hx - r.headG.rotation.x) * Math.min(1, dt * 8);
+    if (pose === 'write') r.headG.rotation.x = 0.34 + Math.sin(now * 0.9) * 0.03;
+    if (a.nod > 0) { a.nod -= dt; r.headG.rotation.x = Math.sin(Math.max(0, a.nod) / 0.7 * Math.PI) * 0.22; }
     const tz = a.listening && r.kind === 'wick' ? 0.16 : 0; r.headG.rotation.z += (tz - r.headG.rotation.z) * Math.min(1, dt * 3);
   }
   if (r.kind === 'wick' && pose === 'walk') { const st = Math.floor(a.ph / Math.PI); if (st !== a.lastStep) { a.lastStep = st; SFX.step(a.s); } }
+  if (r.face) updFace(a, dt, now);
   if (r.cane) r.cane.visible = !!a.cane;
-  if (r.kind === 'wick') { WK.updateWick(r, a, dt, now, G.night, camera); r.glow.intensity *= 2.2; }
+  if (r.kind === 'wick') { WK.updateWick(r, a, dt, now, G.night, camera); r.glow.intensity *= G.writing ? 0.42 : 2.2;
+    const wide = a.mood === MOODS.new ? 1 : 0; a.wide = (a.wide || 0) + (wide - (a.wide || 0)) * Math.min(1, dt * 5); r.eyes.forEach(e => { e.scale.y *= 1 + 0.16 * a.wide; e.scale.x = 1 + 0.1 * a.wide; if (pose === 'lie' && (a.dim ?? 1) < 0.5) e.scale.y *= clamp((a.dim - 0.2) / 0.3, 0.1, 1); }); if (r.pencil) r.pencil.visible = pose === 'write'; }
 }
 
 // boat
@@ -1117,44 +1220,90 @@ function pile(kind, s, n, sideK = -1.3) {
 const A = { ctx: null, level: 0.8, dens: 0.5, muted: false };
 try { A.muted = localStorage.getItem('hf-muted') === '1'; } catch (e) { }
 const MID = n => 440 * Math.pow(2, (n - 69) / 12);
-const MKEY = [60, 62, 57, 55, 60], PROG = [
-  [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]],
-  [[0, 4, 7], [5, 9, 12], [9, 12, 16], [7, 11, 14]],
-  [[9, 12, 16], [5, 9, 12], [0, 4, 7], [7, 11, 14]],
-  [[5, 9, 12], [0, 4, 7], [2, 5, 9], [7, 11, 14]],
-  [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]]];
-function audioStart() {
-  if (A.ctx) { A.ctx.resume(); return; }
+const MKEY = [60, 62, 57, 55, 60];
+// The score. One tune for two hands, in three. The right hand is Wick: porcelain and glass, a question that climbs and stops one step short of home.
+// The left hand is Eli: a felt piano, steady, with a small tune of its own that fills the gaps and brings Wick's last note home.
+// You only hear a hand when its person is on the island. After Eli is gone the right hand plays alone, and you can hear what's missing.
+// June has a voice too, an octave above her father's. When the book and the letters are finally in one place, all three play.
+// Notes are [semitones above the key, beats].
+const SCORE = {
+  A: { ch: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2], [4, 7, 12], [-7, -3, 0], [2, 5, 9], [0, 4, 7]],
+    wick: [[[16, 2], [19, 1]], [[21, 2], [19, 1]], [[16, 2], [14, 1]], [[12, 1], [14, 2]], [[16, 2], [19, 1]], [[24, 2], [21, 1]], [[19, 1], [17, 1], [14, 1]], [[14, 3]]],
+    home: [[14, 1], [12, 2]],
+    eli: [[[7, 3]], [[4, 2], [5, 1]], [[9, 3]], [[11, 1], [9, 1], [7, 1]], [[7, 3]], [[9, 2], [7, 1]], [[5, 2], [2, 1]], [[4, 3]]],
+    june: [[[-1, 3]], [[12, 3]], [[-1, 1], [12, 1], [9, 1]], [[7, 3]], [[-1, 3]], [[17, 2], [16, 1]], [[14, 2], [11, 1]], [[12, 3]]] },
+  B: { ch: [[-3, 0, 4], [4, 7, 11], [-7, -3, 0], [0, 4, 7], [-7, -3, 0], [4, 7, 11], [2, 5, 9], [-5, -1, 2]],
+    wick: [[[12, 2], [11, 1]], [[7, 3]], [[9, 2], [12, 1]], [[7, 3]], [[9, 1], [12, 1], [17, 1]], [[16, 2], [14, 1]], [[14, 1], [12, 1], [9, 1]], [[11, 3]]], home: [[11, 3]],
+    eli: [[[4, 3]], [[-1, 2], [4, 1]], [[0, 3]], [[4, 2], [2, 1]], [[5, 3]], [[4, 2], [7, 1]], [[5, 3]], [[2, 2], [-1, 1]]],
+    june: [[[-1, 3]], [[-1, 3]], [[5, 1], [9, 1], [12, 1]], [[12, 3]], [[-1, 3]], [[11, 2], [7, 1]], [[9, 3]], [[14, 2], [11, 1]]] } };
+const FORM = ['A', 'B', 'A', null], TEMPO = [78, 78, 74, 69, 63];
+const INST = { felt: {}, glass: {} };
+// a struck string (felt) or struck porcelain (glass), worked out one partial at a time
+function strike(c, midi, kind) {
+  const sr = c.sampleRate, f0 = MID(midi), len = Math.floor(sr * (kind === 'felt' ? 3.0 : 2.6)), b = c.createBuffer(1, len, sr), d = b.getChannelData(0);
+  const parts = kind === 'felt' ? [1, 2, 3, 4, 5, 6, 7].map(n => ({ f: f0 * n * Math.sqrt(1 + 0.0004 * n * n), a: Math.pow(n, -1.75) * (n > 1 ? 0.8 : 1), k: (0.75 + n * 0.55) * Math.pow(f0 / 220, 0.45) })).concat([{ f: f0 * 1.0016, a: 0.5, k: 0.6 * Math.pow(f0 / 220, 0.45) }])
+    : [[1, 1, 1.25], [2.0, 0.16, 2.2], [2.76, 0.2, 4.5], [5.4, 0.09, 9], [8.9, 0.03, 16]].map(([r, a, k]) => ({ f: f0 * r, a, k: k * Math.pow(f0 / 520, 0.3) }));
+  for (const p of parts) { if (p.f > sr * 0.45) continue; const w = 2 * Math.PI * p.f / sr, q = 2 * Math.cos(w); let y1 = -Math.sin(w), y2 = -Math.sin(2 * w), e = p.a; const dec = Math.exp(-p.k / sr); for (let i = 0; i < len; i++) { const y = q * y1 - y2; y2 = y1; y1 = y; d[i] += y * e; e *= dec; } }
+  const at = Math.floor(sr * (kind === 'felt' ? 0.009 : 0.003)), rel = Math.floor(sr * 0.25); let pk = 0;
+  if (kind === 'felt') { let lp = 0; for (let i = 0; i < sr * 0.03; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.12; d[i] += lp * 0.35 * (1 - i / (sr * 0.03)); } }
+  for (let i = 0; i < len; i++) { if (i < at) d[i] *= i / at; if (i > len - rel) d[i] *= (len - i) / rel; const v = Math.abs(d[i]); if (v > pk) pk = v; } for (let i = 0; i < len; i++) d[i] /= pk; return b;
+}
+function tuneUp(c, sync) {
+  const jobs = []; for (let m = 32; m <= 76; m += 4) jobs.push(['felt', m]); for (let m = 60; m <= 100; m += 4) jobs.push(['glass', m]);
+  const one = () => { const j = jobs.shift(); if (!j) return; INST[j[0]][j[1]] = strike(c, j[1], j[0]); if (!sync) setTimeout(one, 30); }; if (sync) while (jobs.length) one(); else one();
+}
+function play(kind, midi, t, v, hold = 3) {
+  const set = INST[kind]; let best = null, bd = 99; for (const k in set) { const d = Math.abs(k - midi); if (d < bd) { bd = d; best = +k; } } if (best == null || bd > 7) return;
+  const c = A.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = set[best]; s.playbackRate.value = Math.pow(2, (midi - best) / 12); g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v, t + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + hold + 0.5); s.connect(g); g.connect(A.mus); s.start(t); s.stop(t + hold + 0.55);
+}
+function audioStart(given) {
+  if (A.ctx && !given) { A.ctx.resume(); return; }
   const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
-  const c = new Ctx(); A.ctx = c;
+  const c = given || new Ctx(); A.ctx = c;
   A.master = c.createGain(); A.master.gain.value = A.muted ? 0 : 0.9;
   const comp = c.createDynamicsCompressor(); A.master.connect(comp); comp.connect(c.destination);
   A.mus = c.createGain(); A.mus.gain.value = 0.55; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400; A.mus.connect(lp); lp.connect(A.master);
   A.dl = c.createDelay(1.5); A.dl.delayTime.value = 0.45; const fb = c.createGain(); fb.gain.value = 0.34; const dlp = c.createBiquadFilter(); dlp.frequency.value = 1700;
-  A.dl.connect(dlp); dlp.connect(fb); fb.connect(A.dl); dlp.connect(A.master); const send = c.createGain(); send.gain.value = 0.4; A.mus.connect(send); send.connect(A.dl);
-  A.sfx = c.createGain(); A.sfx.gain.value = 0.75; A.sfx.connect(A.master);
+  A.dl.connect(dlp); dlp.connect(fb); fb.connect(A.dl); dlp.connect(A.master); const send = c.createGain(); send.gain.value = 0.14; A.mus.connect(send); send.connect(A.dl);
+  { const n = Math.floor(c.sampleRate * 2.6), ir = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const k = i / n; lp += ((Math.random() * 2 - 1) - lp) * (0.5 - 0.38 * k); x[i] = lp * Math.pow(1 - k, 2.6) * Math.min(1, i / 400); } } const cv = c.createConvolver(); cv.buffer = ir; const wet = c.createGain(); wet.gain.value = 0.5; A.mus.connect(cv); cv.connect(wet); wet.connect(A.master); }
+  tuneUp(c, !!given);
+  A.sfx = c.createGain(); A.sfx.gain.value = 0.75; A.sfx.connect(A.master); A.creakF = c.createBiquadFilter(); A.creakF.type = 'lowpass'; A.creakF.frequency.value = 700; A.creakF.connect(A.sfx);
   const nb = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = nb.getChannelData(0); let br = 0; for (let i = 0; i < d.length; i++) { br = br * 0.98 + (Math.random() * 2 - 1) * 0.2; d[i] = br; } A.noise = nb;
   const wn = c.createBuffer(1, c.sampleRate, c.sampleRate), w = wn.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1; A.white = wn;
-  const src = c.createBufferSource(); src.buffer = nb; src.loop = true; const of = c.createBiquadFilter(); of.type = 'lowpass'; of.frequency.value = 520; const og = c.createGain(); og.gain.value = 0.22;
-  const lfo = c.createOscillator(); lfo.frequency.value = 0.09; const lg = c.createGain(); lg.gain.value = 0.12; lfo.connect(lg); lg.connect(og.gain); lfo.start();
-  src.connect(of); of.connect(og); og.connect(A.master); src.start();
+  const src = c.createBufferSource(); src.buffer = nb; src.loop = true; const of = c.createBiquadFilter(); of.type = 'lowpass'; of.frequency.value = 620; const oh = c.createBiquadFilter(); oh.type = 'highpass'; oh.frequency.value = 170; const og = c.createGain(); og.gain.value = 0.055; A.oceanG = og;
+  const lfo = c.createOscillator(); lfo.frequency.value = 0.09; const lg = c.createGain(); lg.gain.value = 0.034; lfo.connect(lg); lg.connect(og.gain); lfo.start();
+  src.connect(of); of.connect(oh); oh.connect(og); og.connect(A.master); src.start();
   const bed = (type, freq, q) => { const s2 = c.createBufferSource(); s2.buffer = wn; s2.loop = true; const f2 = c.createBiquadFilter(); f2.type = type; f2.frequency.value = freq; f2.Q.value = q; const g2 = c.createGain(); g2.gain.value = 0; s2.connect(f2); f2.connect(g2); g2.connect(A.master); s2.start(); return g2; };
   A.rainG = bed('bandpass', 2600, 0.5); A.windG = bed('lowpass', 380, 1); A.windLfo = c.createOscillator(); A.windLfo.frequency.value = 0.13; const wl = c.createGain(); wl.gain.value = 0.03; A.windLfo.connect(wl); wl.connect(A.windG.gain); A.windLfo.start();
-  A.next = c.currentTime + 0.3; A.beat = 0; A.mi = 5; setInterval(sched, 90);
+  A.next = c.currentTime + 1.2; A.bar = 0; A.vE = 0; A.vJ = 0; if (!given) setInterval(() => sched(c.currentTime + 0.5), 120);
 }
 function tone(n, t, dur, v, type = 'triangle', dest = A.mus) { const c = A.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = MID(n); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05); }
 function bell(n, t, d, v, dest) { tone(n, t, d, v, 'triangle', dest); tone(n + 12, t, d * 0.5, v * 0.22, 'sine', dest); }
 function pad(ns, t, d, v) { const c = A.ctx; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 820; const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 1.3); g.gain.linearRampToValueAtTime(0.0001, t + d); f.connect(g); g.connect(A.mus); ns.forEach(n => [-7, 7].forEach(dt => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = MID(n); o.detune.value = dt; o.connect(f); o.start(t); o.stop(t + d + 0.1); })); }
 const BEAT = 60 / 66;
-function sched() {
-  const c = A.ctx; if (!c) return;
-  while (A.next < c.currentTime + 0.4) {
-    const b = A.beat, bar = Math.floor(b / 4) % 4, bi = b % 4, t = A.next, e = G.era || 0, key = MKEY[e], ch = PROG[e][bar], L = A.level;
+function hands() {   // who is on the island right now?
+  if (A.test) return A.test; if (A.all) return { e: 1, j: 1 };
+  return { e: eli.visible ? 1 : ghost.root.visible ? 0.7 : 0, j: june.visible ? 1 : 0 };
+}
+function sched(to) {
+  const c = A.ctx; if (!c) return; if (A.next < c.currentTime) A.next = c.currentTime + 0.1;
+  while (A.next < to) {
+    const e = G.era || 0, key = MKEY[e], bt = 60 / TEMPO[e], sec = FORM[Math.floor(A.bar / 8) % 4], i = A.bar % 8, t0 = A.next, L = A.level, h = hands();
+    A.vE += (h.e - A.vE) * 0.6; A.vJ += (h.j - A.vJ) * 0.6; const j = () => (Math.random() - 0.5) * 0.022, S = SCORE[sec || 'A'];
     if (L > 0.03) {
-      if (bi === 0) { pad(ch.map(x => key - 12 + x), t, BEAT * 4.3, 0.022 * L); tone(key - 24 + ch[0], t, 2.6, 0.13 * L, 'sine'); }
-      if (Math.random() < A.dens) { A.mi = clamp(A.mi + Math.round((Math.random() - 0.5) * 3.2), 0, 11); const P = [0, 2, 4, 7, 9]; let n = key + P[A.mi % 5] + 12 * Math.floor(A.mi / 5); if (bi === 0) n = key + 12 + ch[Math.floor(Math.random() * 3)]; bell(n, t + (Math.random() < 0.2 ? BEAT / 2 : 0), 1.8, 0.075 * L); }
+      const ch = S.ch[i]; if (i % 2 === 0) pad(ch.map(x => key - 12 + x), t0, bt * 6.4, 0.011 * L * (sec ? 1 : 1.5));
+      const line = (notes, fn) => { let t = t0; for (const [n, d] of notes) { if (n !== -1 || fn.neg) fn(n, t, d * bt); t += d * bt; } };
+      if (sec) {
+        const quiet = L < 0.35, end = i === 7 && A.vE > 0.3 ? S.home : S.wick[i];
+        if (!quiet || i % 4 !== 1) line(end, (n, t, d) => play('glass', key + n + (quiet ? 0 : 0), t + j(), 0.2 * L * (0.85 + Math.random() * 0.3), Math.max(1.4, d * 1.6)));
+        if (A.vJ > 0.05) line(S.june[i], (n, t, d) => play('felt', key + n, t + j(), 0.17 * L * A.vJ, d * 1.3));
+      }
+      if (A.vE > 0.05) {
+        const v = L * A.vE; play('felt', key - 24 + (ch[0] < -6 ? ch[0] + 12 : ch[0]), t0 + j(), 0.21 * v, bt * 2.9); play('felt', key - 12 + ch[2], t0 + bt + j(), 0.12 * v, bt * 1.9); play('felt', key - 12 + ch[1] + (ch[1] < 0 ? 12 : 0), t0 + 2 * bt + j(), 0.11 * v, bt * 1.2);
+        if (sec) { const f = (n, t, d) => play('felt', key + n - (n > 9 ? 12 : 0), t + j(), 0.2 * v, d * 1.15); f.neg = true; line(S.eli[i], f); }
+      }
     }
-    A.next += BEAT; A.beat++;
+    A.next += bt * 3; A.bar++;
   }
 }
 function motif(vol = 0.12) { if (!A.ctx) return; const t = A.ctx.currentTime + 0.1, key = MKEY[G.era || 0] + 12; [[4, 1], [7, 1], [9, 1], [7, 1], [4, 1], [2, 1], [0, 1], [2, 3]].reduce((tt, [n, d]) => { bell(key + n, tt, 2.6, vol); return tt + d * BEAT * 0.75; }, t); }
@@ -1166,22 +1315,31 @@ const SFX = {
   pick() { if (!A.ctx) return; const t = A.ctx.currentTime; bell(76, t, 0.5, 0.08, A.sfx); bell(83, t + 0.07, 0.5, 0.06, A.sfx); },
   place() { if (!A.ctx) return; const t = A.ctx.currentTime; tone(40, t, 0.3, 0.35, 'sine', A.sfx); noiseHit(t, 0.12, 400, 0.3, 'lowpass'); },
   write(n) { if (!A.ctx) return; const t = A.ctx.currentTime; for (let i = 0; i < n; i++) noiseHit(t + i * 0.09 + Math.random() * 0.04, 0.05, 3800 + Math.random() * 1500, 0.07, 'bandpass', 2); },
-  page() { if (!A.ctx) return; noiseHit(A.ctx.currentTime, 0.25, 1600, 0.12, 'bandpass', 0.6); },
+  page(v = 1) { if (!A.ctx) return; noiseHit(A.ctx.currentTime, 0.25, 1600, 0.12 * v, 'bandpass', 0.6); },
+  creak() { if (!A.ctx) return; const t = A.ctx.currentTime + 0.2; [52, 57, 55, 59, 52, 57, 55, 59].forEach((n, i) => { tone(n, t + i * 0.42 + (i > 3 ? 0.5 : 0), 0.3, 0.07, 'sawtooth', A.creakF); noiseHit(t + i * 0.42 + (i > 3 ? 0.5 : 0), 0.1, 900, 0.05); }); },
+  chime() { if (!A.ctx) return; const t = A.ctx.currentTime + 0.2, k = MKEY[G.era || 0] + 24; [[4, 0], [7, 0.5], [9, 1.05], [7, 1.7], [4, 2.5]].forEach(([n, d]) => { tone(k + n, t + d, 3.2, 0.045, 'sine', A.sfx); tone(k + n + 19, t + d, 1.4, 0.014, 'sine', A.sfx); }); },
+  strike() { if (!A.ctx) return; const t = A.ctx.currentTime; noiseHit(t, 0.35, 4200, 0.25, 'highpass', 0.6); noiseHit(t + 0.12, 0.7, 1800, 0.12, 'bandpass', 0.5); },
   gull() { if (!A.ctx) return; const c = A.ctx, t = c.currentTime; for (let i = 0; i < 2; i++) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(1500, t + i * 0.3); o.frequency.exponentialRampToValueAtTime(950, t + i * 0.3 + 0.22); g.gain.setValueAtTime(0.0001, t + i * 0.3); g.gain.linearRampToValueAtTime(0.05, t + i * 0.3 + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.3 + 0.25); o.connect(g); g.connect(A.sfx); o.start(t + i * 0.3); o.stop(t + i * 0.3 + 0.3); } },
   light() { if (!A.ctx) return; const t = A.ctx.currentTime, k = MKEY[G.era || 0]; [12, 16, 19, 24, 28].forEach((n, i) => bell(k + n, t + i * 0.12, 4, 0.08, A.sfx)); setTimeout(() => motif(0.11), 900); }
 };
 function musicTo(v) { A.level = v; }
 $('mute').onclick = () => { A.muted = !A.muted; try { localStorage.setItem('hf-muted', A.muted ? '1' : '0'); } catch (e) { } if (A.master) A.master.gain.value = A.muted ? 0 : 0.9; $('mwave').style.opacity = A.muted ? 0.15 : 1; };
 $('mwave').style.opacity = A.muted ? 0.15 : 1;
-$('nb').onclick = () => { if (G.mode !== 'free' || G.lock) return; const ent = G.notes.length ? G.notes.map(n => ({ label: n.label, text: n.text })) : [{ empty: 'Every page is empty.' }]; if (G.dayIdx >= 5) ent.push({ gap: 'The back of the book is in Eli\u2019s hand.' }); book(ent); };
+$('nb').onclick = () => { if (G.mode !== 'free' || G.lock) return; const ent = [...frontCover(), ...G.notes.map(n => ({ label: n.label, text: n.text }))]; if (!ent.length) ent.push({ empty: 'Every page is empty.' }); if (G.dayIdx >= 6 || G.backRead) ent.push({ gap: 'The back of the book, in Eli\u2019s hand' }, ...eliPages()); else if (G.dayIdx >= 5) ent.push({ gap: 'The back of the book is in Eli\u2019s hand.' }); book(ent); };
 
 // ---------------------------------------------------------------- UI
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
+const EASE = Object.assign({ big: false, calm: false, fast: false }, store.get('hf-ease') || {}); document.body.classList.toggle('big', EASE.big);
 const waiters = [];
 const until = fn => new Promise(res => waiters.push({ fn, res }));
 const NAMES = { W: ['Wick', '#ffc477'], E: ['Eli', '#9cc6e0'], J: ['June', '#f4ab98'], G: ['Eli', '#cfe4ff'] };
 const D = { open: false, typing: false, full: '', i: 0, res: null, timer: null, hideT: null };
+const MOODS = { new: {}, glad: { smile: 0.75, brow: 0.35 }, soft: { smile: 0.4, worry: 0.35, lid: 0.18 }, sad: { worry: 0.95, lid: 0.3, smile: -0.1 }, worry: { worry: 0.8, brow: 0.35 }, laugh: { smile: 1, brow: 0.6, lid: 0.45 }, tired: { lid: 0.4, worry: 0.3 }, lost: { worry: 0.7, brow: 0.6, lid: 0.1 } };
 function say(who, text, close = false) {
   return new Promise(res => {
+    const tag = /^\{(\w+)\}/.exec(text); if (tag) text = text.slice(tag[0].length);
+    { const x = { E: eli, J: june, W: wick }[who]; if (x) x.mood = tag ? MOODS[tag[1]] : null; }
+    if (EASE.calm) close = false;
     clearTimeout(D.hideT); G.lock = true;
     $('box').style.display = 'block'; $('act').style.display = 'none'; $('choices').innerHTML = '';
     const n = NAMES[who]; $('who').textContent = n ? n[0] : ''; $('who').style.color = n ? n[1] : ''; $('who').style.display = n ? 'block' : 'none';
@@ -1191,6 +1349,7 @@ function say(who, text, close = false) {
     const sp = { W: wick, E: eli, J: june }[who]; if (sp) { sp.talking = true; [wick, eli, june].forEach(x => { if (x !== sp) x.listening = true; }); if (G.mode === 'cut') cam.talk = sp; }
     const was = cam.close; cam.close = close && sp ? sp : null; if (cam.close !== was) cam.closeSide = null; if (cam.close && cam.close !== was) cam.snap = true; if (!cam.close && was) cam.snap = true;
     clearInterval(D.timer);
+    if (EASE.fast) { finishType(); return; }
     D.timer = setInterval(() => { D.i += 1; $('txt').textContent = D.full.slice(0, D.i); if (D.i >= D.full.length) finishType(); }, 26);
   });
 }
@@ -1203,6 +1362,14 @@ function advance() {
   const r = D.res; D.res = null; D.open = false; $('more').className = '';
   D.hideT = setTimeout(() => { if (!D.open && !$('choices').children.length) { $('box').style.display = 'none'; if ($('book').style.display !== 'flex') G.lock = false; } }, 60);
   r();
+}
+// one line from someone, and the one thing you say back
+function answer(who, text, reply) {
+  return new Promise(res => {
+    const p = who ? say(who, text) : null; const done = () => { D.open = false; D.res = null; clearInterval(D.timer); D.typing = false; $('more').className = ''; [wick, eli, june].forEach(x => { x.talking = false; }); $('choices').innerHTML = ''; $('box').style.display = 'none'; SFX.pick(); res(); };
+    if (!who) { clearTimeout(D.hideT); G.lock = true; $('box').style.display = 'block'; $('who').style.display = 'none'; $('txt').className = 'narr'; $('txt').textContent = text; $('more').className = ''; }
+    D.res = null; const b = document.createElement('button'); b.className = 'reply'; b.textContent = reply; b.onclick = e => { e.stopPropagation(); done(); }; $('choices').appendChild(b);
+  });
 }
 function choose(opts) {
   return new Promise(res => {
@@ -1219,13 +1386,6 @@ function bark(who, text) { const n = NAMES[who]; const el = $('bark'); el.innerH
 function setObj(t) { $('obj').textContent = t || ''; $('obj').style.display = t ? 'block' : 'none'; }
 function fade(to, ms = 1100) { $('fade').style.transitionDuration = ms + 'ms'; $('fade').style.opacity = to; return sleep(ms); }
 async function card(t, s = '', ms = 2600) { await fade(1); $('cardT').textContent = t; $('cardS').textContent = s; $('card').style.display = 'flex'; $('card').style.opacity = 0; $('card').style.transition = 'opacity .9s'; await sleep(30); $('card').style.opacity = 1; await sleep(ms); $('card').style.opacity = 0; await sleep(900); $('card').style.display = 'none'; }
-async function montage(a, b, line) {
-  await fade(1); $('card').style.display = 'flex'; $('card').style.opacity = 1; $('cardS').textContent = line;
-  const t0 = performance.now(), dur = 3200;
-  await new Promise(res => { const f = () => { const k = Math.min(1, (performance.now() - t0) / dur), e = k * k * k; $('cardT').textContent = 'Day ' + fmt(Math.round(a + (b - a) * e)); if (Math.random() < 0.25) SFX.page(); if (k < 1) requestAnimationFrame(f); else res(); }; f(); });
-  await sleep(700); $('card').style.opacity = 0; await sleep(900); $('card').style.display = 'none';
-}
-
 // the notebook
 function entryEl(e) {
   const d = document.createElement('div'); d.className = 'ent';
@@ -1233,6 +1393,7 @@ function entryEl(e) {
   if (e.empty) { d.className = 'empty'; d.textContent = e.empty; return d; }
   if (e.img) { d.className = 'sketch'; const im = new Image(); im.src = ASSET(e.img); im.alt = e.alt || ''; d.appendChild(im); return d; }
   if (e.label) { const l = document.createElement('span'); l.className = 'lab'; l.textContent = e.label; d.appendChild(l); }
+  if (e.quote) { const q = document.createElement('div'); q.className = 'quote'; q.textContent = e.quote; d.appendChild(q); }
   const t = document.createElement('div'); if (e.eli) t.className = 'eh'; t.textContent = e.text; d.appendChild(t); return d;
 }
 function book(entries, btn = 'Close the book') {
@@ -1243,14 +1404,22 @@ function book(entries, btn = 'Close the book') {
     $('bookBtn').onclick = () => { $('book').style.display = 'none'; G.lock = false; SFX.page(); res(); };
   });
 }
-function writeNote(label, opts, { header = 'Write a note for tomorrow', custom = false } = {}) {
+async function writeNote(label, opts, o = {}) {
+  if (!o.noDesk) await atDesk();
+  const t = await writePage(label, opts, o);
+  if (!o.noDesk) await toBed();
+  return t;
+}
+function writePage(label, opts, { header = 'Write a note for tomorrow', custom = false } = {}) {
+  const base = opts.length;
   return new Promise(res => {
     G.lock = true; SFX.page(); $('act').style.display = 'none';
     const pg = $('page'); pg.innerHTML = ''; $('book').style.display = 'flex'; $('bookBtn').style.display = 'none';
     const h = document.createElement('div'); h.className = 'hdr'; h.textContent = header; pg.appendChild(h);
     const lab = document.createElement('span'); lab.className = 'lab'; lab.textContent = label; pg.appendChild(lab);
     const box = document.createElement('div'); pg.appendChild(box);
-    const done = async text => {
+    const done = async (text, idx = -1) => {
+      if (idx >= base) { const L = G.saw[idx - base]; G.ch.saw = G.ch.saw || {}; G.ch.saw[label] = L.reply; }
       box.innerHTML = ''; const t = document.createElement('div'); t.className = 'writing'; box.appendChild(t);
       SFX.write(Math.min(30, text.length / 2));
       for (let i = 1; i <= text.length; i++) { t.textContent = text.slice(0, i); await sleep(32); }
@@ -1258,7 +1427,8 @@ function writeNote(label, opts, { header = 'Write a note for tomorrow', custom =
       $('bookBtn').style.display = ''; $('bookBtn').textContent = 'Close the book';
       $('bookBtn').onclick = () => { $('book').style.display = 'none'; G.lock = false; SFX.page(); res(text); };
     };
-    opts.forEach(o => { const b = document.createElement('button'); b.className = 'opt'; b.textContent = o; b.onclick = () => done(o); box.appendChild(b); });
+    opts = [...opts, ...(G.saw || []).map(l => l.note)];
+    opts.forEach((o, i) => { const b = document.createElement('button'); b.className = 'opt'; b.textContent = o; b.onclick = () => done(o, i); box.appendChild(b); });
     if (custom) { const f = document.createElement('form'); f.className = 'own'; f.innerHTML = '<input maxlength="140" placeholder="Or write your own" aria-label="Write your own note"><button>Write it</button>'; f.onsubmit = e => { e.preventDefault(); const v = f.querySelector('input').value.trim(); if (v) done(v); }; box.appendChild(f); }
   });
 }
@@ -1284,8 +1454,9 @@ function talkShot() {
   if (!L) { const f = V3(Math.sin(S.yaw), 0, Math.cos(S.yaw)); cam.tw.copy(A).addScaledVector(f, port ? 3.2 : 2.6).add(V3(0.8, 1.1 + headY(S) - A.y, 0)); cam.tl.copy(A).setY(headY(S) - 0.15); }
   else {
     const B = L.rig.root.position, mid = A.clone().add(B).multiplyScalar(0.5), ax = V3(B.x - A.x, 0, B.z - A.z); if (ax.lengthSq() < 1e-4) ax.set(1, 0, 0); ax.normalize();
-    const n = V3(ax.z, 0, -ax.x), key = [S, L].map(x => x === wick ? 'w' : x === eli ? 'e' : 'j').sort().join('');
-    if (key !== cam.pairKey) { cam.pairKey = key; cam.side = Math.sign(cam.pos.clone().sub(mid).dot(n)) || 1; const dd = (port ? 4.9 : 3.8) + bd * 0.6; if (mid.clone().addScaledVector(n, cam.side * dd).setY(HUT.y).distanceTo(HUT) < 4.2) cam.side *= -1; }
+    const n = V3(ax.z, 0, -ax.x).multiplyScalar(S === wick ? 1 : -1), key = [S, L].map(x => x === wick ? 'w' : x === eli ? 'e' : 'j').sort().join('');
+    if (key !== cam.pairKey) { cam.pairKey = key; cam.side = Math.sign(cam.pos.clone().sub(mid).dot(n)) || 1; const dd = (port ? 4.9 : 3.8) + bd * 0.6; if (mid.clone().addScaledVector(n, cam.side * dd).setY(HUT.y).distanceTo(HUT) < 4.2) cam.side *= -1;
+      const buried = k => { let h = -9; for (const f of [1, 0.75, 0.5]) { const q = mid.clone().addScaledVector(n, k * dd * f); h = Math.max(h, Hf(q.x, q.z)); } return h - headY(S); }; if (buried(cam.side) > 0.2 && buried(-cam.side) < buried(cam.side)) cam.side *= -1; }   // never from inside a hill
     const dist = (port ? 4.9 : 3.8) + bd * 0.6;
     cam.tw.copy(mid).addScaledVector(n, cam.side * dist).addScaledVector(ax, 0.35).setY(Math.max(headY(S), headY(L)) + 0.55);
     const hy = Hf(cam.tw.x, cam.tw.z); if (cam.tw.y < hy + 0.8) cam.tw.y = hy + 0.8;
@@ -1304,8 +1475,8 @@ function closeShot() {
   const f = L ? V3(L.rig.root.position.x - S.rig.root.position.x, 0, L.rig.root.position.z - S.rig.root.position.z) : V3(Math.sin(S.yaw), 0, Math.cos(S.yaw));
   if (f.lengthSq() < 1e-4) f.set(Math.sin(S.yaw), 0, Math.cos(S.yaw)); f.normalize();
   const n = V3(f.z, 0, -f.x), port = innerWidth < innerHeight, D = (port ? 1.35 : 1.05) * (S === wick ? 0.8 : 1);
-  // if the listener stands closer than the camera would, swing the camera well round to the side the speaker's body faces, so we see past them
-  const th = L && bd < D + 0.6 ? 0.95 : 0.42, ca = Math.cos(th), sa = Math.sin(th);
+  // side by side on the bench, swing well round to the side they both face; standing, stay close to the listener's line of sight
+  const th = S.fixed && S.fixed.pose === 'sit' ? 0.95 : S === june ? 0.2 : S === wick ? 0.5 : 0.34, ca = Math.cos(th), sa = Math.sin(th);
   if (cam.closeSide == null || cam.closeFor !== S) {
     cam.closeFor = S; const yw = S.fixed ? S.fixed.yaw : S.yaw; cam.closeSide = Math.sign(n.x * Math.sin(yw) + n.z * Math.cos(yw)) || 1;
     const t = head.clone().addScaledVector(f, D * ca).addScaledVector(n, cam.closeSide * D * sa); if (t.clone().setY(HUT.y).distanceTo(HUT) < 3.2) cam.closeSide *= -1;
@@ -1331,6 +1502,8 @@ function updCam(dt) {
     want = look.clone().add(V3(Math.cos(ang) * dist, h, Math.sin(ang) * dist));
   }
   faceFill.intensity += ((cam.close && D.open ? (cam.close === wick ? 0.6 : 2.2) * (G.night > 0.5 ? 0.6 : 1) : 0) - faceFill.intensity) * Math.min(1, dt * 6);
+  if (faceFill.userData.desk) { faceFill.position.copy(hutAt(-0.6, 1.7, 0.1)); faceFill.intensity += (0.75 - faceFill.intensity) * Math.min(1, dt * 6); }
+  else if (faceFill.userData.morning && !cam.close) { const x = june.visible ? june : eli; const hp = x.rig.root.position; faceFill.position.set(hp.x + 0.9, hp.y + 2.1, hp.z - 0.9); faceFill.intensity += (3.2 - faceFill.intensity) * Math.min(1, dt * 6); }
   const k = 1 - Math.exp(-dt * (cam.snap ? 60 : 2.6)); cam.snap = false;
   cam.pos.lerp(want, k); cam.tgt.lerp(look, k);
   camera.position.copy(cam.pos); camera.lookAt(cam.tgt);
@@ -1356,20 +1529,22 @@ addEventListener('keyup', e => { keys[e.key] = false; });
 
 // ---------------------------------------------------------------- world state per day
 G.mode = 'title'; G.lock = false; G.B = {}; G.notes = []; G.ch = {}; G.dayIdx = 0; G.era = 0; G.allOpen = false;
-const DAYS = [1, 2, 361, 4018, 10957, 11203];
+const DAYS = [1, 2, 446, 4218, 10785, 11203];
 function setWorld(i) {
   G.B = { bridge: i >= 1, stair: i >= 2, bench: i >= 3, tower: i >= 4, lamp: i >= 5 };
   bridge.set(G.B.bridge ? 4 : 0); stair.set(G.B.stair ? 5 : 0); bench.set(G.B.bench ? 3 : 0); tower.set(G.B.tower ? 4 : 0); lamp.set(G.B.lamp, false);
   const e = [0, 0, 1, 2, 3, 3][i]; G.era = [0, 0, 1, 2, 3, 4][i];
   ERA.forEach((g, k) => g.visible = k < e);
-  const age = [0, 0, 1, 2, 3, 3][i];
+  const age = [0, 0, 1, 2, 3, 3][i]; eli.setAge(age);
+  boat.crate.visible = i === 4; G.allOpen = i >= 5;
+}
+eli.setAge = age => {
   const S_ = eli.rig.sculpt;
   if (S_ && S_.meta.painted) { const m = age >= 2 && S_.cOld ? S_.cOld : S_.c; eli.rig.sculptMat.map = m; eli.rig.hairMat.map = m; eli.rig.eyeMat.map = m; eli.rig.hairMat.color.set(age === 1 ? '#d8cfc6' : '#ffffff'); }
   else eli.rig.hairMat.color.set(['#5a3d26', '#6e5a48', '#9a9088', '#e4e0da'][age]);
   if (eli.rig.sculpt && eli.rig.sculpt.nOld) eli.rig.sculptMat.normalMap = age >= 2 ? eli.rig.sculpt.nOld : eli.rig.sculpt.n;
   eli.stoop = [0, 0.05, 0.14, 0.3][age]; eli.speed = [2.8, 2.6, 2.0, 1.25][age]; eli.cane = age >= 3;
-  boat.crate.visible = i === 4; G.allOpen = i >= 5;
-}
+};
 const SEASONS = {
   spring: { sc: '#ffffff', sa: 0, lc: '#ffffff', la: 0, snow: 0, flowers: true },
   summer: { sc: '#4f8a30', sa: 0.18, lc: '#3f7a2c', la: 0.15, snow: 0, flowers: true },
@@ -1381,7 +1556,7 @@ const WEATHER = [['spring', 0.15, 0, 1, 0, 0], ['spring', 0.25, 0, 1, 0, 0], ['s
 function applySeason(name) { const S = SEASONS[name]; SEA.uSC.value.set(S.sc); SEA.uSA.value = S.sa; SEA.uLC.value.set(S.lc); SEA.uLA.value = S.la; SEA.uSnow.value = S.snow; (G.flowers || []).forEach(f => f.visible = S.flowers); G.season = name; }
 function setWeather(i) { const w = WEATHER[i]; applySeason(w[0]); Object.assign(WX, { cover: w[1], mist: w[2], wind: w[3], precip: w[4], kind: w[5] }); applyTime(G.time); }
 function weatherTo(o, ms) { const a = { ...WX }; return new Promise(res => tween(ms / 1000, k => { for (const key in o) WX[key] = lerp(a[key], o[key], k); applyTime(G.time); }, res)); }
-function save(idx) { try { localStorage.setItem('handed-forward-v1', JSON.stringify({ day: idx, notes: G.notes, ch: G.ch })); } catch (e) { } }
+function save(idx) { try { localStorage.setItem('handed-forward-v1', JSON.stringify({ day: idx, notes: G.notes, ch: G.ch, last: G.last || null, handed: G.handed || [] })); } catch (e) { } }
 function load() { try { return JSON.parse(localStorage.getItem('handed-forward-v1') || 'null'); } catch (e) { return null; } }
 
 function wickInBed() { hut.updateMatrixWorld(true); const w = hut.localToWorld(BENCH_TOP.clone()); wick.fixed = { pos: w.add(V3(0, 0.26, 0)), yaw: hut.rotation.y, pose: 'lie' }; wick.s = CS[2]; wick.dim = 0.6; }
@@ -1430,6 +1605,187 @@ async function carry({ kind, pileS, siteS, n, struct, lines = {}, obj, pileSide 
   setObj('');
 }
 
+
+// ---------------------------------------------------------------- the mornings
+// The years between the chapters used to be a black screen and a counter. They're the whole point, so you live a few of them:
+// Eli comes up the path, says good morning, and you say it back. Day 1 is the first of April; every season here is the real one for its day.
+// d: day, w: weather [season, cover, mist, wind, precip, kind], t: hour, age, era: what has been built around the path, cane
+const SPR = ['spring', 0.15, 0.15, 1, 0, 0], SPR_RAIN = ['spring', 0.85, 0.35, 1.4, 0.6, 0], SUM = ['summer', 0.08, 0, 0.8, 0, 0], SUM_RAIN = ['summer', 0.9, 0.3, 1.8, 0.9, 0], AUT = ['autumn', 0.35, 0.2, 1.6, 0, 0], AUT_WIND = ['autumn', 0.7, 0, 2.6, 0, 0], LATE = ['late', 0.4, 0.4, 1.2, 0, 0], SNOW = ['winter', 0.6, 0.3, 0.6, 0.5, 1], FROST = ['winter', 0.1, 0.35, 0.5, 0, 1];
+const MORNINGS = {
+  2: [
+    { d: 3, w: SPR, t: 0.178, say: "{soft}Morning, Wick.", back: "Who are you?", then: "{soft}Eli. I'm Eli." },
+    { d: 9, w: SPR_RAIN, t: 0.2, say: "Morning, Wick.", back: "Are you Eli?", then: "{glad}That's me." },
+    { d: 40, w: SPR, t: 0.186, say: "Morning, Wick.", back: "You're Eli. It's in the book." },
+    { d: 118, w: SUM, t: 0.196, era: 1, say: "{laugh}Morning, Wick. Found a crab in my boot.", back: "Morning, Eli." },
+    { d: 197, w: AUT_WIND, t: 0.18, era: 1, say: "{tired}Morning, Wick. That storm had the boat halfway up the beach.", back: "Morning, Eli." },
+    { d: 268, w: SNOW, t: 0.2, era: 1, say: "{soft}Morning, Wick. It's Christmas Eve. There was nowhere I'd rather be.", back: "Morning, Eli." }],
+  3: [
+    { d: 700, w: FROST, t: 0.184, age: 1, era: 1, say: "{glad}Morning, Wick. I brought you a hat.", back: "It doesn't fit, Eli.", then: "{laugh}No. It doesn't." },
+    { d: 1212, w: SUM, t: 0.192, age: 1, era: 1, say: "{laugh}Morning, Wick. June got married! I danced. Badly.", back: "Good morning, Eli." },
+    { d: 1965, w: SUM_RAIN, t: 0.21, age: 1, era: 2, say: "Morning, Wick. Don't say it. I know it's raining.", back: "It's raining, Eli.", then: "{laugh}Every time." },
+    { d: 2740, w: AUT, t: 0.168, age: 1, era: 2, say: "{sad}Morning, Wick. My brother died. Can we just carry something?", back: "Yes.", hold: 2600 },
+    { d: 3560, w: FROST, t: 0.19, age: 1, era: 2, say: "{tired}Morning, Wick. Give me a minute on that step. It's the knee.", back: "Take two." }],
+  4: [
+    { d: 5114, w: SPR, t: 0.178, age: 2, era: 2, say: "Morning, Wick. I put another lantern up. Don't read anything into it.", back: "I wrote it down anyway.", then: "{soft}...Good." },
+    { d: 6800, w: LATE, t: 0.186, age: 2, era: 2, say: "{worry}Morning, Wick. I forgot the bread.", back: "I can't eat it, Eli.", then: "{glad}It's the principle." },
+    { d: 7930, w: SNOW, t: 0.2, age: 2, era: 3, cane: true, say: "Morning, Wick. New cane. June says it makes me look distinguished.", back: "It makes you look like Eli." },
+    { d: 9301, w: AUT, t: 0.176, age: 2, era: 3, cane: true, say: "{soft}Morning, Wick. I nearly stayed in bed. Then I thought, who'd say good morning to it?", back: "Good morning, Eli." },
+    { d: 10402, w: LATE, t: 0.165, age: 3, era: 3, cane: true, say: "{lost}Morning... ah. Hold on. It'll come to me.", back: "It's Wick. That's all right. I'll tell you again.", then: "{sad}...Wick. That's it. Morning, Wick.", hold: 1800 },
+    { d: 10640, w: SPR, t: 0.19, age: 3, era: 3, cane: true, say: "{glad}Morning, Wick. Ha! First try.", back: "Morning, Eli. First try." }],
+  5: [
+    { d: 10799, w: AUT, t: 0.18, age: 3, era: 3, cane: true, say: "{glad}Morning, Wick. I sleep with the curtains open now. Your light comes in.", back: "Morning, Eli." },
+    { d: 10930, w: FROST, t: 0.22, age: 3, era: 3, cane: true, say: "{tired}Morning, Wick. I'm allowed one hour today. Doctor's orders.", back: "Then it's a good hour." },
+    { d: 11075, w: SUM, t: 0.26, age: 3, era: 3, cane: true, say: "{tired}Morning, Wick. I'll just sit, if it's all the same to you.", back: "You sit. I'll carry." },
+    { d: 11190, w: LATE, t: 0.3, age: 3, era: 3, cane: true, say: "{soft}Morning, Wick. That's about as far as I go today. ...Same time tomorrow?", back: "Same time tomorrow, Eli.", hold: 1800 },
+    { d: 11202, w: SNOW, t: 0.32, age: 3, era: 3, gone: true, back: "Morning, Eli." }] };
+const MORNCAM = V3(-12.15, 2.7, 10.95), MORNLOOK = V3(-17.7, 1.9, 14.75);
+function dress(age, era, cane) {
+  ERA.forEach((g, k) => g.visible = k < era); G.era = Math.min(4, era);
+  eli.setAge(age); eli.cane = !!cane;
+}
+async function rollDay(from, to, ms) {
+  const el = $('dayNo'); el.style.opacity = 1; const t0 = performance.now(); let n = 0;
+  await until(() => { const k = Math.min(1, (performance.now() - t0) / ms), e = k * k * (3 - 2 * k); el.textContent = 'Day ' + fmt(Math.round(from + (to - from) * e)); if (n++ % 9 === 0 && k < 0.9) SFX.page(0.4); return k >= 1; });
+}
+async function mornings(i) {
+  let prev = DAYS[i - 1]; cutMode(); cam.yawOff = 0; setObj('');
+  camTo(MORNCAM, MORNLOOK); musicTo(0.7);
+  for (const m of MORNINGS[i]) {
+    dress(m.age || 0, m.era || 0, m.cane); const w = m.w; applySeason(w[0]); Object.assign(WX, { cover: w[1], mist: w[2], wind: w[3], precip: w[4], kind: w[5] }); applyTime(m.t);
+    wick.fixed = null; wick.s = CS[2] + 0.15; wick.targetS = null; wick.dim = 1; wick.mood = null; wick.side = 0; cam.snap = true; faceFill.userData.morning = true;
+    const at = CS[2] - 1.45; eli.fixed = null; eli.visible = !m.gone; eli.side = -0.35; eli.mood = null; eli.look = null; eli.s = at - Math.min(3.4, eli.speed * 1.15); eli.targetS = at;
+    boat.g.visible = !m.gone; boat.g.position.copy(DOCK_BOAT); wick.look = m.gone ? V3(-24, 1.4, 20) : eli; if (i >= 5) lamp.set(true, false);
+    await rollDay(prev, m.d, prev === DAYS[i - 1] ? 1300 : 850); prev = m.d;
+    await fade(0, 380);
+    if (m.gone) { musicTo(0.0); await sleep(2600); await answer(null, 'The path is empty.', m.back); await say(W, m.back); await sleep(600); SFX.gull(); await sleep(2600); }
+    else {
+      await until(() => eli.targetS == null); eli.look = wick;
+      await answer(E, m.say, m.back); wick.nod = 0.7;
+      if (m.then) await say(E, m.then); else { eli.mood = MOODS.glad; await sleep(750); }
+      if (m.hold) await sleep(m.hold);
+    }
+    await fade(1, 260);
+  }
+  $('dayNo').style.opacity = 0; faceFill.userData.morning = false; eli.visible = false; eli.look = null; eli.mood = null; boat.g.visible = false; camFree(); await sleep(500);
+}
+
+// ---------------------------------------------------------------- things to notice
+// Small things beside the path. Looking is never asked for. If you look, you can write it down that night, and Eli reads what you write.
+const LOOKS = {
+  0: [
+    { s: 2.6, label: 'Look under the pier', side: -1.6, h: -0.6, text: ["Something small and silver turns under the boards, all at once, like one thing thinking."], note: "There are fish under the pier. They all turn at once.", reply: "I've walked over those fish since I was a boy. You'd been alive one day." },
+    { s: 23.4, label: 'Look at the flowers', side: 1.6, h: 0.1, text: ["Yellow ones, low to the ground. You don't know the word for them. You look for a long time anyway."], note: "The yellow flowers don't have a name yet. Give them one.", reply: "They're called trefoil. I never told you. Every few weeks you gave them a new name, and I liked all of them better." }],
+  1: [
+    { s: 28.0, label: 'Listen to the bridge', side: 1.3, h: -0.3, text: ["It creaks in four notes, always the same four. You step back and make it do it again."], sound: 'creak', note: "The bridge has four notes. Walk slowly.", reply: "Four notes. I'm a builder, I'd have called that a loose joint. I left it loose." },
+    { s: 34.6, label: 'Look at the cliff', side: -1.8, h: 1.6, text: ["There are shells in the rock, high up, where no water has been for longer than anybody."], note: "There are shells high up in the cliff. The sea was here first.", reply: "The sea was here first. I said that to myself a good deal, the year my brother died. It helped, and I don't know why." }],
+  2: [
+    { s: 11.6, label: 'Smell the roses', side: 1.7, h: 0.5, text: ["You have no way to smell them. You lean in anyway. It seems polite."], note: "You can't smell the roses. Lean in anyway.", reply: "I planted those for you before I'd thought it through. You leaned in every morning all the same. Nobody was ever so kind about a mistake of mine." },
+    { s: 14.4, label: 'Look at the fence', side: -1.35, h: 0.4, text: ["One picket is painted on both sides. The rest are only painted on the front. Somebody was bored, or somebody was you."], note: "One picket is painted on both sides. I think that was us.", reply: "It was you. You said the back of it looked left out." }],
+  3: [
+    { s: 15.0, label: 'Look at the lantern', side: 1.05, h: 1.2, text: ["There's a date scratched into the base. You check the next one along. The years are different. The day is always the first of April."], note: "There's a date under every lantern. It's always the same day.", reply: "First of April. The day you woke up. I told you they were so I wouldn't trip." },
+    { s: 47.6, label: 'Hold out your hands', side: 0, h: 0.6, text: ["Rain runs down your fingers. It finds the gold first and follows it all the way to the end."], note: "The rain finds the gold first.", reply: "When I mended you I was ashamed of those seams. I wanted you to look like nothing had ever happened to you. I'm glad I wasn't good enough." }],
+  4: [
+    { s: 24.0, label: 'Read the sign', side: 1.3, h: 1.0, text: ["MIND THE THIRD PLANK, in big careful letters. They've been painted over many times, always along the same lines."], note: "Somebody keeps repainting the sign. I think it's us.", reply: "It was always you. Some years the paint was still wet when I got there." },
+    { s: 50.6, label: 'Listen to the chime', side: 1.4, h: 1.9, text: ["Five notes. If you wait long enough, they play something that's nearly a song."], sound: 'chime', note: "Wait by the chime until it's nearly a song.", reply: "I tuned it wrong on purpose. Nearly is better. You have to stay for nearly." }] };
+function setLooks(i) {
+  G.saw = []; for (const o of [...inter]) if (o.look) dropInter(o);
+  for (const L of LOOKS[i] || []) addInter({ s: L.s, r: 1.15, label: L.label, look: true, async use() {
+    dropInter(this); G.lock = true; wick.targetS = null; const { p, t } = pathAt(L.s), pr = perpOf(t); const at = p.clone().addScaledVector(pr, L.side).add(V3(0, L.h, 0)), k = L.side >= 0 ? 1 : -1;
+    wick.look = at; const from = p.clone().addScaledVector(pr, -k * 1.5).addScaledVector(t, 1.5).add(V3(0, 1.75, 0)); if (L.side === 0) from.addScaledVector(t, 0.4);
+    camTo(from, p.clone().lerp(at, 0.55).add(V3(0, 0.55, 0))); if (L.sound === 'creak') SFX.creak(); if (L.sound === 'chime') SFX.chime();
+    await sleep(900); wick.mood = MOODS.new; for (const x of L.text) await narr(x); G.saw.push(L); wick.look = null; wick.mood = null; camFree(); } });
+}
+
+// ---------------------------------------------------------------- what Eli wrote back
+// He read every page. For each note you left, there's an answer under his own entry for that day.
+const REPLIES = {
+  1: ["You put my name on the first line, before your own. I've read that page more than any letter I ever got.",
+      "The first thing you ever wrote was a warning about a plank, so the next one wouldn't trip. I could have fixed that plank any time in thirty years. I never did.",
+      "You wrote that you helped. You carried every board of it. I left it alone because of how it sounded. Like we were a crew."],
+  2: ["I'd lived beside that water all my life and stopped seeing it. After I read your page I stayed out in the boat until the stars came up.",
+      "I thought I was hiding that. After I read it I practised my face in the washbasin. You still caught me, most mornings.",
+      "Ours, you wrote. I'd been saying mine for so long. I went home and said it out loud a few times, to hear it."],
+  3: ["Let him, you wrote. Most people, you try to carry something for them and they pull. You never pulled.",
+      "And every morning after that, somebody asked me about my girl and wanted to know. You have no idea what that does for a man.",
+      "With him. You could have stopped at the bench."],
+  4: ["You told them they'd like me. So every morning I came up that path and somebody already did.",
+      "I used to think I was rowing out to see one person. Four thousand of you, and not one of you ever shut the door.",
+      "I couldn't climb it by then. So I read what you wrote, and that was my view."],
+  5: ["Then you kept your promise. Thank you. I know you didn't know you'd made one.",
+      "You didn't need telling. But your handwriting got neater after that, and I laughed until I coughed.",
+      "I saw it. From the bench, and then from the boat, and then from my bed with the lamp out. All night."] };
+const NOTE_DAY = ['Day 1', 'Day 2', 'Day 446', 'Day 4,218', 'Day 10,785'];
+function yourNote(k) { return (G.notes.find(n => n.label === NOTE_DAY[k - 1]) || {}).text || null; }
+function replyTo(k) {
+  const text = yourNote(k); if (!text) return null;
+  const r = G.ch.saw && G.ch.saw[NOTE_DAY[k - 1]]; if (r) return { eli: true, quote: text, text: r };
+  const i = (G.ch['n' + k] || []).indexOf(text); return i >= 0 ? { eli: true, quote: text, text: REPLIES[k][i] } : null;
+}
+function eliPages() {
+  const back = k => { const r = replyTo(k); return r ? [r] : []; };
+  return [
+    { label: 'At the back of the book, in Eli’s hand', eli: true, text: "Day 1. It woke up today and asked me what it was. I said a helper. That wasn't true. I just didn't want to be alone out here." },
+    { img: 'art/notebook_day1.jpg', alt: 'A page of pencil drawings: you, from the front and the side, with your lantern and joints drawn up close, and a little footbridge over a stream.' }, ...back(1),
+    { eli: true, label: 'Day 2', text: "It didn't know me. I knew that would happen. I didn't know it would feel like this. Then it read its own note and looked up at me again, and I had to look at the water for a while." }, ...back(2),
+    { eli: true, label: 'Day 446', text: "I told it I remember enough for two. I think I said it for me." }, ...back(3),
+    { eli: true, label: 'Day 4,218', text: "It said it knows me without remembering me. I've been married, raised a girl, had friends since I was small. I'm not sure any of them knew me better." }, ...back(4),
+    { eli: true, label: 'Day 10,402', text: "I lost its name this morning. Stood there with my mouth open. It said, that's all right, I'll tell you again. As if it was nothing. So that's what that feels like, from the other side. It feels like being caught." },
+    { eli: true, label: 'Day 10,785', text: "The light works. I watched you light it. This one's to you, Wick. Whichever one you are." }, ...back(5),
+    { eli: true, label: 'Undated', text: "If you're reading this, I didn't make it up the path. Don't wait at the dock too long." },
+    { eli: true, text: "You don't have to remember me. Keep the light going. And when somebody new walks up that path, be glad. That's all I ever did." },
+    { eli: true, text: "It was a good life. You were a big part of it. Every one of you.\n— Eli" }];
+}
+
+// ---------------------------------------------------------------- a page handed on
+// The last page you write can go to a real person. It travels as plain text, so it works by message, by mail or on a scrap of paper.
+const PAGE_HEAD = 'A page from Handed Forward';
+const cleanPage = t => String(t || '').replace(/[“”"]/g, "'").replace(/\s+/g, ' ').trim().slice(0, 140);
+function pageText(chain) { return PAGE_HEAD + '\n\n' + chain.map(t => '“' + cleanPage(t) + '”').join('\n\n') + '\n\nTo the next one: start the game, tap “Someone handed me a page”, and paste this in.'; }
+function parsePage(txt) {
+  txt = String(txt || ''); const cut = txt.indexOf('To the next one:'); if (cut >= 0) txt = txt.slice(0, cut); txt = txt.replace(PAGE_HEAD, '');
+  let q = [...txt.matchAll(/“([^”]{1,400})”/g)].map(m => cleanPage(m[1])); if (!q.length) q = [...txt.matchAll(/"([^"]{1,400})"/g)].map(m => cleanPage(m[1])); if (!q.length && txt.trim()) q = [cleanPage(txt)];
+  return q.filter(Boolean).slice(0, 4);
+}
+function frontCover() { const h = G.handed || []; return h.map((t, i) => ({ label: i === 0 ? 'Inside the front cover, in handwriting that isn’t yours' : i === 1 ? 'Under it, in another hand' : 'And another', quote: t, text: '' })); }
+// a plain page with your own elements on it
+function sheet(build, btn = 'Close') {
+  return new Promise(res => { G.lock = true; SFX.page(); $('act').style.display = 'none'; const pg = $('page'); pg.innerHTML = ''; const close = v => { $('book').style.display = 'none'; G.lock = false; SFX.page(); res(v); };
+    const el = (tag, cls, text) => { const d = document.createElement(tag); if (cls) d.className = cls; if (text) d.textContent = text; pg.appendChild(d); return d; };
+    build(el, close); $('book').style.display = 'flex'; pg.scrollTop = 0; $('bookBtn').style.display = ''; $('bookBtn').textContent = btn; $('bookBtn').onclick = () => close(null); });
+}
+function handOnPage() {
+  const chain = [G.last, ...(G.handed || [])].filter(Boolean).slice(0, 4), txt = pageText(chain);
+  return sheet((el) => {
+    el('div', 'hdr', 'Hand your last page on'); el('div', 'quote', chain[0]);
+    if (chain.length > 1) el('div', 'plain', `It was handed to you with ${chain.length - 1 === 1 ? 'a page' : (chain.length - 1) + ' pages'} from before. ${chain.length - 1 === 1 ? 'That goes' : 'Those go'} too.`).style.marginTop = '12px';
+    el('div', 'plain', 'Whoever gets it will find it inside the front cover, on the first morning.').style.marginTop = '10px';
+    const go = el('button', 'wide', navigator.share ? 'Hand it to someone' : 'Copy the page'), ta = el('textarea'); ta.value = txt; ta.readOnly = true; ta.hidden = true; ta.setAttribute('aria-label', 'The page as text');
+    const show = m => { go.textContent = m; ta.hidden = false; ta.focus(); ta.select(); };
+    go.onclick = async () => { if (navigator.share) { try { await navigator.share({ title: 'Handed Forward', text: txt }); go.textContent = 'Handed on.'; return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+      try { await navigator.clipboard.writeText(txt); go.textContent = 'Copied. Send it to someone.'; } catch (e) { show('Copy this and send it to someone'); } };
+  }, 'Keep it for now');
+}
+function takePage() {
+  return sheet((el, close) => {
+    el('div', 'hdr', 'Someone handed you a page'); el('div', 'plain', 'Paste it here. It will be waiting inside the front cover when you begin.');
+    const ta = el('textarea'); ta.maxLength = 3000; ta.setAttribute('aria-label', 'Paste the page here'); const out = el('div', 'plain', ''); const b = el('button', 'wide', 'Put it in the notebook');
+    b.onclick = () => { const q = parsePage(ta.value); if (!q.length) { out.textContent = 'There’s nothing written on it yet.'; return; } store.set('hf-page', q); refreshTitle(); close(q); };
+  });
+}
+
+// ---------------------------------------------------------------- the desk at night, and the bed
+const hutAt = (x, y, z) => { hut.updateMatrixWorld(true); return hut.localToWorld(V3(x, y, z)); };
+async function atDesk() {
+  await fade(1, 450); cutMode(); wick.look = null; wick.mood = null; G.writing = true; applyTime(Math.max(G.time, 0.95));
+  { const f = V3(0, 0, -1).transformDirection(hut.matrixWorld); wick.fixed = { pos: hutAt(0.72, 0.5, 0.1), yaw: Math.atan2(f.x, f.z), pose: 'write' }; }
+  camTo(hutAt(-1.3, 1.75, 1.0), hutAt(0.66, 1.3, -0.28)); cam.snap = true; bookMesh.visible = false; openBook.visible = true; faceFill.userData.desk = true; await fade(0, 650); SFX.write(14); await sleep(2600);
+}
+async function toBed() {
+  await fade(1, 350); bookMesh.visible = true; openBook.visible = false; faceFill.userData.desk = false; wickInBed(); wick.dim = 1;
+  camTo(hutAt(-0.25, 1.95, 2.25), hutAt(-0.25, 1.12, -0.75)); cam.snap = true; await fade(0, 600);
+  const t0 = performance.now(); await until(() => { const k = Math.min(1, (performance.now() - t0) / 2600); wick.dim = 1 - 0.85 * k * k; return k >= 1; }); await sleep(300);
+}
+
 // ---------------------------------------------------------------- the story
 function notesSoFar() { return G.notes.map(n => ({ label: n.label, text: n.text })); }
 function morningBook(i, extra) {
@@ -1443,20 +1799,26 @@ const STORY = [
   async function day1() {
     await narr("You wake on a workbench. Your hands are new. You don't know what they're for yet.");
     await narr("There's a notebook beside you. You open it.");
-    await book([{ empty: 'Every page is empty.' }]);
+    if (G.handed && G.handed.length) { await book([...frontCover(), { empty: 'Every other page is empty.' }]); await narr("It isn't your handwriting. You don't have handwriting yet."); }
+    else await book([{ empty: 'Every page is empty.' }]);
     await getUp();
     await narr("You can hear oars on the water.");
     await eliArrives();
-    await say(E, "Oh. You're up.", true);
-    await say(E, "Easy, easy. You're all right. I'm Eli.");
+    await say(E, "{worry}Oh. You're up.", true);
+    await say(E, "{soft}Easy, easy. You're all right. I'm Eli.");
     await say(E, "I found you in pieces in this workshop last spring. Took me all winter to put you back together.");
     await say(W, "What am I?", true);
     await say(E, "Honestly? I'm not sure. A helper, I hoped. Somebody to hold the other end of a plank.");
-    await say(E, "You've got a little light in you, right there. I'll call you Wick, if that's all right.", true);
+    await say(E, "{soft}You've got a little light in you, right there. I'll call you Wick, if that's all right.", true);
     const c = await choose(["Wick. All right.", "Do I get a say?", "What's a wick?"]); G.ch.name = c;
-    if (c === 0) await say(E, "Good. Wick it is.");
-    if (c === 1) { await say(E, "Ha. You do. You get a say in all of it."); await say(W, "...Wick is fine."); }
+    if (c === 0) await say(E, "{glad}Good. Wick it is.");
+    if (c === 1) { await say(E, "{laugh}Ha. You do. You get a say in all of it."); await say(W, "...Wick is fine."); }
     if (c === 2) { await say(E, "The part of a lamp that holds the flame. Doesn't look like much. Without it, no light."); await say(W, "Wick, then."); }
+    if (G.handed && G.handed.length) {
+      await say(W, "There's writing inside the front of the book. It isn't mine.");
+      await say(E, "Isn't it? I bought that book secondhand, off a man on the mainland.");
+      await say(E, "{soft}Somebody must have got to the end of theirs and handed it on. I'd keep that page.");
+    }
     camTo(V3(-10, 9, 14), V3(4, 3, -6));
     await say(E, "See that rock across the water? I want a bridge to it. Then a stair up the cliff.");
     await say(E, "And on top of the hill, a light. So the boats can find their way home in the dark.");
@@ -1466,16 +1828,16 @@ const STORY = [
     await carry({ kind: 'plank', pileS: CS[3], siteS: CS[5] - 0.5, n: 4, struct: bridge, obj: 'Carry planks to the edge',
       lines: { 1: [E, "That's it. Hold it steady."], 2: [E, "Mind the third one. It sticks."], 3: [E, "You're a natural, you know that?"] } });
     G.B.bridge = true; cutMode();
-    await say(E, "Well, look at that. A bridge.");
+    await say(E, "{glad}Well, look at that. A bridge.");
     eli.look = null; eli.targetS = CS[7] + 1; eli.side = 0.7;
     await say(E, "Come on, then. Try it.");
     setObj('Cross the bridge'); freeMode(); await reach(CS[7], 0.9); setObj(''); cutMode(); await until(() => eli.targetS == null); face(wick, eli);
-    await say(E, "First bridge I ever built that I didn't build alone.");
+    await say(E, "{soft}First bridge I ever built that I didn't build alone.");
     musicTo(0.5); await timeTo(0.8, 3500);
     await say(E, "Getting late. I'll row home before it's dark. Same time tomorrow.");
     await say(W, "Will I remember today?");
     await sleep(700);
-    await say(E, "...I don't know. I hope so.");
+    await say(E, "{sad}...I don't know. I hope so.");
     await fade(1, 900); placeEliAt(CS[2] - 2, 0.5); wick.s = CS[2] + 2; applyTime(0.86); cam.snap = true; await fade(0, 900);
     musicTo(0.8); eliLeaves();
     await narr("The notebook is still empty. You could write something in it.");
@@ -1483,8 +1845,7 @@ const STORY = [
     await useAt(CS[2], 'Write in the notebook'); setObj(''); cutMode();
     G.ch.n1 = ["His name is Eli. He made you. He comes in the morning.", "Mind the third plank. It sticks.", "There's a bridge now. You helped build it."];
     const t = await writeNote('Day 1', G.ch.n1); G.ch.n1i = G.ch.n1.indexOf(t);
-    await narr("You close the notebook. The light in your chest dims, slowly, like a lamp turned down for the night.");
-    wick.dim = 0.2; await timeTo(0.98, 1500);
+    await narr("The light in your chest dims, slowly, like a lamp turned down for the night.");
   },
   async function day2() {
     await narr("You wake on a workbench. You don't know where you are.");
@@ -1492,16 +1853,16 @@ const STORY = [
     await book(morningBook(1, []));
     await narr("It's your handwriting. You don't remember writing it.");
     await getUp(); await eliArrives();
-    await say(E, "Morning, Wick.", true);
+    await say(E, "{glad}Morning, Wick.", true);
     await say(W, "You know my name.", true);
     await sleep(500);
-    await say(E, "...Yeah. I told you yesterday.");
-    if (G.ch.n1i === 0) { await say(W, "And you're Eli. You made me. It's in the book."); await say(E, "...Is it, now."); await narr("He looks out at the water for a while."); }
+    await say(E, "{sad}...Yeah. I told you yesterday.");
+    if (G.ch.n1i === 0) { await say(W, "And you're Eli. You made me. It's in the book."); await say(E, "{soft}...Is it, now."); await narr("He looks out at the water for a while."); }
     else await say(E, "That's all right. I'll tell you again. I'm Eli.");
     await say(E, "We built a bridge yesterday. Come and see.");
     eli.look = null; eli.targetS = CS[8] + 0.5; eli.side = 0.8;
     setObj('Follow Eli across the bridge'); freeMode(); await reach(CS[7], 1.0); setObj(''); cutMode(); await until(() => eli.targetS == null); face(wick, eli);
-    if (G.ch.n1i === 1) { await say(W, "The third plank sticks."); await say(E, "It does! You remember?"); await say(W, "No. I read it."); await sleep(500); await say(E, "...I think that counts."); }
+    if (G.ch.n1i === 1) { await say(W, "The third plank sticks."); await say(E, "{glad}It does! You remember?"); await say(W, "No. I read it."); await sleep(500); await say(E, "{soft}...I think that counts."); }
     await say(E, "Today, the stair. I rowed the stones over at first light. Bring them to the foot of the cliff.");
     await carry({ kind: 'stone', pileS: CS[8] - 0.6, siteS: CS[9] - 0.1, n: 5, struct: stair, obj: 'Carry stones to the cliff', pileSide: 1.2,
       lines: { 1: [E, "Big ones at the bottom. Always."], 3: [E, "Halfway. My back thanks you."], 4: [E, "One more and we can climb it."] } });
@@ -1516,26 +1877,25 @@ const STORY = [
     musicTo(0.45); await timeTo(0.81, 5000);
     await say(E, "There. Look at the water.");
     await narr("The sun goes down into the sea. It's the first sunset you've ever seen. It's also the second, but you don't know that.");
-    await say(E, "Wick. Tomorrow you won't remember this.");
+    await say(E, "{sad}Wick. Tomorrow you won't remember this.");
     await say(W, "I know. I read the notebook.");
     await say(E, "Doesn't that bother you?");
     const c = await choose(["It should. But today was whole.", "I think it bothers you more than me.", "Then tell me about it tomorrow."]); G.ch.d2 = c;
     if (c === 0) await say(E, "Whole. Huh. I've had a lot of days that weren't.");
-    if (c === 1) { await sleep(600); await say(E, "...Yeah. Maybe it does."); }
-    if (c === 2) await say(E, "Deal. Every day, if I have to.");
+    if (c === 1) { await sleep(600); await say(E, "{sad}...Yeah. Maybe it does."); }
+    if (c === 2) await say(E, "{glad}Deal. Every day, if I have to.");
     await say(E, "Same time tomorrow, Wick.");
     await fade(1); camFree(); wick.fixed = null; eli.fixed = null; eli.visible = false; boat.g.visible = false; wick.s = CS[2] + 0.5; applyTime(0.93); musicTo(0.8); cam.snap = true; await fade(0);
     await narr("You walk home in the dark. The notebook is waiting on the workbench.");
     setObj('Go to the workbench'); freeMode(); await useAt(CS[2], 'Write in the notebook'); setObj(''); cutMode();
     G.ch.n2 = ["Look at the water at sunset. It's worth it.", "He looks sad when you don't know his name. Know his name.", "There's a stair now. The cliff is ours."];
     const t = await writeNote('Day 2', G.ch.n2); G.ch.n2i = G.ch.n2.indexOf(t);
-    await narr("You turn back through the pages. There's only one before yours. You put yours behind it, so the next one will read them in order.");
-    wick.dim = 0.2;
+    await narr("Before you slept, you turned back through the pages. There was only one before yours. You put yours behind it, so the next one will read them in order.");
   },
-  async function day361() {
+  async function day446() {
     await narr("You wake on a workbench. There's a notebook beside you, heavy with pages.");
-    await book(morningBook(2, [[359, "He brought bread. You can't eat it. Hold it anyway, it's warm."], [360, "Rain all day. He talked about his daughter, June, in the city. Ask him about June."]]));
-    await narr("Three hundred and sixty mornings, all in your handwriting. You don't remember any of them.");
+    await book(morningBook(2, [[444, "He brought bread. You can't eat it. Hold it anyway, it's warm."], [445, "Rain all day. He talked about his daughter, June, in the city. Ask him about June."]]));
+    await narr("Four hundred and forty-five mornings, all in your handwriting. You don't remember any of them.");
     await getUp();
     await narr("There are roses by the door, and a fence along the path. You don't remember those either.");
     weatherTo({ mist: 0 }, 22000);
@@ -1543,7 +1903,7 @@ const STORY = [
     if (G.ch.n2i === 1 || G.ch.n1i === 0) { await say(W, "Morning, Eli."); await sleep(400); await say(E, "Morning, Wick."); await narr("He smiles like you handed him something."); }
     else { await say(E, "Morning, Wick. I'm Eli."); await say(W, "Eli. The book says so."); }
     await say(W, "The book says to ask you about June.");
-    await say(E, "June! My daughter. She's in the city now. Writes me every month. I read the letters twice, then I read them to the gulls.");
+    await say(E, "{glad}June! My daughter. She's in the city now. Writes me every month. I read the letters twice, then I read them to the gulls.");
     await say(E, "She asks about you, you know.");
     await say(W, "What do you tell her?");
     await say(E, "That you're good help. That you look at things like they're new.");
@@ -1563,21 +1923,20 @@ const STORY = [
     if (G.ch.n2i === 0) { await say(W, "The book says the water's worth it at sunset."); await say(E, "Does it? ...Well. The book's right."); }
     await say(E, "June asked me once why I row out here every day to build with somebody who won't remember me.");
     await say(W, "What did you tell her?");
-    await say(E, "I said, I remember. That's enough for two.", true);
+    await say(E, "{soft}I said, I remember. That's enough for two.", true);
     const c = await choose(["Is it enough?", "Thank you, Eli.", "Then I'll write enough for two."]); G.ch.d3 = c;
     if (c === 0) { await say(E, "Most days. Some days I wish you could tell me about yesterday."); await sleep(500); await say(E, "But then you look at the sea like that, and I think, no. This is good too."); }
     if (c === 1) await say(E, "Don't thank me. You built half of this.");
-    if (c === 2) await say(E, "Ha! Between the two of us, then.");
+    if (c === 2) await say(E, "{laugh}Ha! Between the two of us, then.");
     await say(E, "Same time tomorrow, Wick.");
     await fade(1); camFree(); wick.fixed = null; eli.fixed = null; eli.visible = false; boat.g.visible = false; wick.s = CS[2] + 0.5; applyTime(0.93); musicTo(0.8); cam.snap = true; await fade(0);
     setObj('Go to the workbench'); freeMode(); await useAt(CS[2], 'Write in the notebook'); setObj(''); cutMode();
     G.ch.n3 = ["He remembers for both of you. Let him.", "Ask about June. He reads her letters twice.", "There's a bench at the top. Sit on it with him."];
-    await writeNote('Day 361', G.ch.n3);
-    wick.dim = 0.2;
+    await writeNote('Day 446', G.ch.n3);
   },
-  async function day4018() {
+  async function day4218() {
     await narr("You wake on a workbench. The notebook beside you is as thick as a brick.");
-    await book(morningBook(3, [[4016, "His knee is bad. Walk slower, so he doesn't have to ask."], [4017, "A gull stole his sandwich and he laughed until he had to sit down. I don't know what was funny. It didn't matter."]]));
+    await book(morningBook(3, [[4216, "His knee is bad. Walk slower, so he doesn't have to ask."], [4217, "A gull stole his sandwich and he laughed until he had to sit down. I don't know what was funny. It didn't matter."]]));
     await narr("Four thousand mornings. Every one of them ended with somebody writing to you.");
     await narr("Outside, it's raining.");
     await getUp(); await eliArrives();
@@ -1586,7 +1945,7 @@ const STORY = [
     await sleep(600);
     await say(E, "...You didn't ask who I was.");
     await say(W, "Page one, and four thousand pages after it. I know you, Eli. I just don't remember you.");
-    await say(E, "That's a strange way to be known.");
+    await say(E, "{soft}That's a strange way to be known.");
     const c = await choose(["Is it a bad way?", "It's the only way I have.", "Maybe it's the honest way."]); G.ch.d4 = c;
     if (c === 0) await say(E, "No. No, I don't think it is.");
     if (c === 1) await say(E, "Then it's a good one. It'll do.");
@@ -1614,12 +1973,11 @@ const STORY = [
     await narr("Then you stop. You won't remember. Somebody will wake here tomorrow with your hands and none of today.");
     await narr("You were never writing to yourself. You were writing to them.");
     G.ch.n4 = ["You'll like him. Be patient on the stair.", "You're not alone. There are four thousand of us in this book.", "Climb the tower once. Look at everything we made."];
-    await writeNote('Day 4,018', G.ch.n4, { header: 'Write to the next one' });
-    wick.dim = 0.2;
+    await writeNote('Day 4,218', G.ch.n4, { header: 'Write to the next one' });
   },
-  async function day10957() {
+  async function day10785() {
     await narr("You wake on a workbench. The notebook has grown a second volume, tied to the first with string.");
-    await book(morningBook(4, [[10955, "His hands shake now. Hold the other end of things."], [10956, "He fell asleep on the bench and said sorry when he woke. There was nothing to be sorry for. Tell him."]]));
+    await book(morningBook(4, [[10783, "His hands shake now. Hold the other end of things."], [10784, "He fell asleep on the bench and said sorry when he woke. There was nothing to be sorry for. Tell him."]]));
     await getUp(); await eliArrives();
     await say(E, "Morning, Wick.");
     await say(W, "Morning, Eli. Today's the light.");
@@ -1639,32 +1997,31 @@ const STORY = [
     await timeTo(0.88, 6000);
     await narr("The sun goes down. You strike a match.");
     lamp.set(true, true); SFX.light(); await sleep(2500);
-    await say(E, "Look at that! Wick! Look at that!");
+    await say(E, "{laugh}Look at that! Wick! Look at that!");
     await fade(1);
     const sp = (dx) => { bench.root.updateMatrixWorld(true); return bench.root.localToWorld(V3(dx, 0.5, 0.05)); };
     wick.fixed = { pos: sp(0.45).add(V3(0, -wick.rig.hip + 0.02, 0)), yaw: Math.atan2(BENCH.face.x, BENCH.face.z), pose: 'sit' };
     camTo(BENCH.pos.clone().add(V3(-4.2, 2.2, -2.2)), BENCH.pos.clone().add(V3(6, 2.5, -2))); cam.snap = true; await fade(0);
     musicTo(0.55);
-    await say(E, "Thirty years, Wick. Thirty years of mornings.");
-    await say(E, "Can I tell you something? I never once minded saying my name.");
-    await say(E, "Every morning you looked at me like I was new. Do you know how long it had been since anybody looked at me like that?", true);
+    await say(E, "{soft}Thirty years, Wick. Thirty years of mornings.");
+    await say(E, "{glad}Can I tell you something? I never once minded saying my name.");
+    await say(E, "{soft}Every morning you looked at me like I was new. Do you know how long it had been since anybody looked at me like that?", true);
     const c = await choose(["Then I'll keep looking.", "I'm sorry I can't keep you.", "Tell me your name again."]); G.ch.d5 = c;
     if (c === 0) await say(E, "I know you will. Every one of you.");
     if (c === 1) await say(E, "You do keep me. Just not in your head. In the book.");
-    if (c === 2) { await say(E, "Ha! Eli. It's Eli."); await narr("He laughs until he has to wipe his eyes."); }
+    if (c === 2) { await say(E, "{laugh}Ha! Eli. It's Eli."); await narr("He laughs until he has to wipe his eyes."); }
     await say(E, "I've read it, you know. The whole notebook. Every night, for thirty years.");
     await say(W, "You read it?");
-    await say(E, "Some of those pages are the kindest things anybody ever said about me.");
+    await say(E, "{soft}Some of those pages are the kindest things anybody ever said about me.");
     await say(E, "There's something at the back of the book. For when I stop coming.");
     await say(W, "When you stop coming?");
-    await say(E, "Not tonight. Someday. Don't read it before then.");
+    await say(E, "{soft}Not tonight. Someday. Don't read it before then.");
     await say(E, "Same time tomorrow, Wick.");
     await say(W, "Same time tomorrow.");
     await fade(1); camFree(); wick.fixed = null; eli.fixed = null; eli.visible = false; boat.g.visible = false; wick.s = CS[2] + 0.5; applyTime(0.95); musicTo(0.8); cam.snap = true; await fade(0);
     setObj('Go to the workbench'); freeMode(); await useAt(CS[2], 'Write in the notebook'); setObj(''); cutMode();
     G.ch.n5 = ["If he ever stops coming, read the back of the book. Not before.", "He read every page. Write good ones.", "Tonight the light came on. He saw it."];
-    await writeNote('Day 10,957', G.ch.n5, { header: 'Write to the next one' });
-    wick.dim = 0.2;
+    await writeNote('Day 10,785', G.ch.n5, { header: 'Write to the next one' });
   },
   async function final() {
     await narr("You wake on a workbench. There's a notebook beside you, in two volumes.");
@@ -1680,16 +2037,7 @@ const STORY = [
     await sleep(1500); SFX.gull(); await narr("A gull lands on the post, looks at you, and leaves.");
     await tt; await narr("He doesn't come.");
     await narr("On the inside cover of the notebook, in shaky letters, it says: IF I STOP COMING, READ THE BACK.");
-    await book([
-      { label: 'At the back of the book, in Eli’s hand', eli: true, text: "Day 1. It woke up today and asked me what it was. I said a helper. That wasn't true. I just didn't want to be alone out here." },
-      { img: 'art/notebook_day1.jpg', alt: 'A page of pencil drawings: you, from the front and the side, with your lantern and joints drawn up close, and a little footbridge over a stream.' },
-      { eli: true, label: 'Day 2', text: "It didn't know me. I knew that would happen. I didn't know it would feel like this. Then it read its own note and said my name, and I had to look at the water for a while." },
-      { eli: true, label: 'Day 361', text: "I told it I remember enough for two. I think I said it for me." },
-      { eli: true, label: 'Day 4,018', text: "It said it knows me without remembering me. I've been married, raised a girl, had friends since I was small. I'm not sure any of them knew me better." },
-      { eli: true, label: 'Day 10,957', text: "The light works. I watched you light it. This one's to you, Wick. Whichever one you are." },
-      { eli: true, label: 'Undated', text: "If you're reading this, I didn't make it up the path. Don't wait at the dock too long." },
-      { eli: true, text: "You don't have to remember me. Keep the light going. And when somebody new walks up that path, be glad. That's all I ever did." },
-      { eli: true, text: "It was a good life. You were a big part of it. Every one of you.\n— Eli" }], 'Close the book');
+    G.backRead = true; await book(eliPages(), 'Close the book');
     musicTo(0.5);
     await narr("For the first time, the notebook isn't telling you who you are. It's telling you who he was.");
     await narr("And you're the only one left to hold it.");
@@ -1708,8 +2056,8 @@ const STORY = [
     camFree();
     await narr("You take out the notebook one more time.");
     G.ch.nf = ["His name was Eli. He built all of this. Tell the next one.", "Keep the light going. When somebody walks up the path, be glad.", "You won't remember today. I'm holding it for you now. That's how this works."];
-    const last = await writeNote('Day 11,203', G.ch.nf, { header: 'The last page you will write', custom: true });
-    G.last = last; wick.dim = 0.2;
+    await narr("There are only a few pages left. Somebody will find this one."); const last = await writeNote('Day 11,203', G.ch.nf, { header: 'The last page you will write', custom: true });
+    G.last = last; save(6); store.set('hf-page', [last, ...(G.handed || [])].slice(0, 4));
     await fade(1, 1500);
     await epilogue();
   }
@@ -1718,11 +2066,23 @@ async function showGhost(s) {
   const { p, t } = pathAt(s); ghost.root.position.copy(p).addScaledVector(perpOf(t), 0.7); const d = wick.rig.root.position.clone().sub(ghost.root.position); ghost.root.rotation.y = Math.atan2(d.x, d.z); ghost.root.visible = true;
   await new Promise(r => tween(0.8, k => ghostMat.opacity = k * 0.42, r)); await sleep(2600); await new Promise(r => tween(1.2, k => ghostMat.opacity = 0.42 * (1 - k), r)); ghost.root.visible = false;
 }
+// Eli wrote to June about the same days you wrote about. She reads hers; you read yours.
+const LETTERS = {
+  1: "Dear June, I've built a bridge. I had help. Don't laugh. The help is made of china and has a candle on its head, and it's the best company I've had since you left. It asked me tonight if it would remember today. I said I hoped so. I rowed home and didn't want my supper.",
+  2: "Dear June, it didn't know me this morning. I'd got ready for that on the boat and I still wasn't ready. Then it opened its book and looked at me, and looked at the page, and I watched it decide to believe its own handwriting. I'd like to be that brave about anything. We built the stair today. My back is furious.",
+  3: "Dear June, you asked why I row out every day to build with somebody who won't remember me. I've been chewing on it. I think it's that nobody's keeping score out here. I can't save anything up. I can only be good company today. I've started to think that's all I ever needed to do for anybody, and I'm sorry I was slow to learn it when you were small.",
+  4: "Dear June, the tower's up. Wick told me this morning that it knows me but doesn't remember me. It struck me that you and I are the other way round. We remember plenty. I'd like to know you better. If you can't come, write me something small. What you had for breakfast.",
+  5: "Dear June, the light is lit. You can see it from your side if you know where to look. When I'm gone, somebody ought to walk up that path and say good morning. It doesn't have to be you. I'd like it if it was. It will look at you like you're new. Let it." };
+async function readTogether(k) {
+  const mine = yourNote(k), day = NOTE_DAY[k - 1];
+  await book([{ label: 'June’s letter', eli: true, text: LETTERS[k] }], mine ? 'Turn to your page' : 'Fold the letter');
+  if (mine) await book([{ label: day + ', in your handwriting', text: mine }]);
+}
 async function epilogue() {
-  G.dayIdx = 6; save(6);
-  setWeather(7); applyTime(0.2); wickInBed(); lamp.set(true, true); eli.visible = false; setObj(''); camFree(); cam.snap = true;
+  G.dayIdx = 6; save(6); G.saw = []; setLooks(-1); G.writing = false;
+  setWeather(7); applyTime(0.2); wickInBed(); wick.dim = 0.6; lamp.set(true, false); eli.visible = false; setObj(''); camFree(); cam.snap = true; G.allOpen = true;
   await card('Day 11,204', 'The next morning');
-  hut.updateMatrixWorld(true); camTo(hut.localToWorld(V3(0.4, 2.0, 4.2)), hut.localToWorld(V3(0.3, 0.9, -0.7))); cam.snap = true;
+  camTo(hutAt(0.4, 2.0, 4.2), hutAt(0.3, 0.9, -0.7)); cam.snap = true;
   await fade(0);
   await narr("You wake on a workbench. You don't know where you are.");
   await narr("There's a notebook beside you, and the newest page says:");
@@ -1730,51 +2090,161 @@ async function epilogue() {
   await getUp();
   await narr("Someone is tying up a boat at the dock.");
   cutMode(); boat.g.visible = true; boat.g.position.copy(DOCK_BOAT);
-  june.visible = true; june.s = 0; june.side = 0.5; june.targetS = CS[2] - 1.4;
+  june.fixed = null; june.visible = true; june.s = 0; june.side = 0.5; june.targetS = CS[2] - 1.4; musicTo(0.6);
   camTo(() => june.rig.root.position.clone().add(V3(4.5, 4, 4.5)), () => june.rig.root.position.clone().add(V3(0, 1.2, 0)));
   await until(() => june.targetS == null); camFree(); face(wick, june);
-  await say(J, "Hello. You must be Wick.");
+  await say(J, "{soft}Hello. You must be Wick.");
   await say(W, "I am. ...I don't know you.");
-  await say(J, "No, you wouldn't. I'm June. Eli was my dad.", true);
+  await say(J, "{soft}No, you wouldn't. I'm June. Eli was my dad.", true);
   await say(J, "He wrote to me every month for thirty years. Half of every letter was about you.");
-  await say(J, "He said you wouldn't know me, and that I shouldn't mind. That you'd look at me like I was new.", true);
+  await say(J, "{sad}He said you wouldn't know me, and that I shouldn't mind. That you'd look at me like I was new.", true);
   const c = await choose(["Hello, June. I'm glad you came.", "He's in the book. All of him.", "Do you want to see what we built?"]);
-  if (c === 0) await say(J, "He said you'd be glad. He was right about you.");
+  if (c === 0) await say(J, "{glad}He said you'd be glad. He was right about you.");
   if (c === 1) await say(J, "And he's in my letters. I brought them.");
-  if (c === 2) await say(J, "I'd like that very much.");
+  if (c === 2) await say(J, "{glad}I'd like that very much.");
+  await say(J, "I thought I'd read his letters somewhere he'd been.");
+  await say(W, "He's been everywhere here.");
+  await say(J, "{soft}Then walk me up. In the right order.");
+
+  // the walk: five places, and the same five days told twice
+  june.look = null; G.follow = true; let tmax = G.time; const span = PATH.total;
+  void until(() => { const t = 0.2 + smooth(0, 1, wick.s / span) * 0.6; if (G.follow && t > tmax) { tmax = t; applyTime(t); } return !G.follow; });
+  const stop = async (s, label) => { freeMode(); await useAt(s, label, 1.4); setObj(''); cutMode(); await until(() => june.targetS == null || Math.abs(june.s - wick.s) < 2.2); june.targetS = null; face(wick, june); await sleep(500); };
+  const next = t => { june.look = null; setObj(t); };
+  next('Walk June to the bridge');
+  await stop(CS[5] - 1.0, 'Stop by the bridge'); await readTogether(1);
+  await say(J, "I thought he'd gone strange, out here on his own. I nearly came to fetch him home.");
+  await say(W, "What stopped you?");
+  await say(J, "{glad}The next letter. He sounded happy.");
+  next('Cross to the foot of the stair');
+  await stop(CS[8] + 1.6, 'Stop by the stair'); await readTogether(2);
+  await say(W, "Was he brave?");
+  await say(J, "{laugh}He didn't think so. He cried at weddings and he was scared of the telephone.");
+  await say(J, "{soft}He rowed out here eleven thousand times, though.");
+  next('Climb to the bench');
+  await stop(CS[12], 'Stop at the bench'); await fade(1, 500);
+  { const sp = dx => { bench.root.updateMatrixWorld(true); return bench.root.localToWorld(V3(dx, 0.5, 0.05)); }, yaw = Math.atan2(BENCH.face.x, BENCH.face.z);
+    wick.fixed = { pos: sp(0.45).add(V3(0, -wick.rig.hip + 0.02, 0)), yaw, pose: 'sit' }; june.fixed = { pos: sp(-0.45).add(V3(0, -june.rig.hip + 0.02, 0)), yaw, pose: 'sit' };
+    camTo(BENCH.pos.clone().add(V3(-3.9, 2.2, -1.2)), BENCH.pos.clone().add(V3(8, 0.7, 1.4))); cam.snap = true; } await fade(0, 600);
+  await readTogether(3);
+  await say(J, "{sad}That's the one I kept in my coat.", true);
+  await say(J, "He was away a lot, when I was a girl. Always building something for later.");
+  await say(W, "There isn't any later here.");
+  await say(J, "{soft}No. I think that's what fixed him.");
+  const d = await choose(["He learned it here.", "Shall we just sit a while?", "What was he like, before me?"]); G.ch.j3 = d;
+  if (d === 0) await say(J, "{glad}He did. And then he came to us at Christmas and practised on me.");
+  if (d === 1) { await say(J, "Yes. ...Yes, let's."); musicTo(0.4); SFX.chime(); await sleep(3200); await narr("You sit. The chime plays something that's nearly a song."); musicTo(0.6); }
+  if (d === 2) await say(J, "{laugh}Loud. Kind. Always had a pencil behind his ear, and could never find his pencil.");
+  await fade(1, 500); wick.fixed = null; june.fixed = null; camFree(); cam.snap = true; await fade(0, 500);
+  next('Walk on to the tower');
+  await stop(CS[14] - 0.3, 'Stop at the tower'); await readTogether(4);
+  await say(J, "{glad}So I told him what I had for breakfast. Every month, for nineteen years.");
+  await say(W, "What did you have?");
+  await say(J, "{laugh}Toast, mostly. He always wrote back as if it was news.");
+  await say(J, "Go on up. I'm right behind you.");
+  G.follow = false; june.look = null; setObj('Climb to the light'); freeMode(); await reach(PATH.total, 0.6); setObj(''); cutMode();
+  await fade(1, 500); applyTime(0.8); { const jp = TOWER.clone().add(V3(1.12, 6.0, -0.12)); june.fixed = { pos: jp, yaw: Math.atan2(wick.rig.root.position.x - jp.x, wick.rig.root.position.z - jp.z) }; wick.look = june; june.look = wick; }
+  camTo(TOWER.clone().add(V3(5.4, 8.4, 3.4)), TOWER.clone().add(V3(0.7, 6.7, 0.1))); cam.snap = true; await fade(0, 600);
+  await readTogether(5);
+  await say(J, "He had me turn his bed so he could see this from the window.");
+  await say(J, "{sad}Two nights ago it was dark out here. I sat in his kitchen and thought, well. That's that.");
+  await say(J, "{soft}And then last night it came on.", true);
+  await say(W, "I don't remember lighting it.");
+  await say(J, "{glad}No. But you did.", true);
+  await say(W, "It'll need lighting again.");
+  await say(J, "I wouldn't know how.");
+  await say(W, "Neither do I. It's in the book. I'll read it, you strike the match.");
+  setObj(''); freeMode(); await useAt(PATH.total, 'Light it together', 0.9); cutMode();
+  camTo(V3(14, 18.5, -25), TOWER.clone().add(V3(0, 5.4, 0))); await timeTo(0.89, 4200); SFX.strike(); await sleep(900);
+  lamp.set(true, true); SFX.light(); A.all = true; A.bar = 0; musicTo(0.85); await sleep(2800);
   await say(J, "I don't remember any of it the way you wrote it. And you don't remember any of it at all.");
-  await say(J, "But between your book and my letters, I think we've got all of him.");
+  await say(J, "{soft}But between your book and my letters, I think we've got all of him.");
   await narr("Neither of you can hold all of it. Together, you don't have to.");
-  musicTo(0.9); motif(0.12);
-  await card('Handed Forward', 'Written, built, drawn and composed by Claude. For Christopher, who keeps walking back up the path.', 5200);
-  setWeather(6); applyTime(0.34); weatherTo({ mist: 0 }, 12000);
+  camFree(); camTo(TOWER.clone().add(V3(5.4, 8.4, 3.4)), TOWER.clone().add(V3(0.7, 6.7, 0.1)));
+  await say(J, "{glad}Same time tomorrow, Wick?");
+  await say(W, "Same time tomorrow.");
+  await sleep(900); await fade(1, 1600);
+
+  // and the next morning
+  wick.fixed = null; wick.s = CS[2] + 0.15; wick.targetS = null; wick.look = june; wick.side = 0; june.fixed = null; june.s = CS[2] - 4.6; june.side = -0.35; june.look = null; june.targetS = CS[2] - 1.45; june.mood = null;
+  applyTime(0.24); lamp.set(true, false); camTo(MORNCAM, MORNLOOK); cam.snap = true; faceFill.userData.morning = true;
+  await rollDay(11203, 11205, 900); await fade(0, 900); await until(() => june.targetS == null); june.look = wick;
+  await answer(J, "{soft}Morning, Wick.", "Who are you?");
+  await sleep(400);
+  await say(J, "{glad}I'm June. That's all right. I'll tell you again.", true);
+  await sleep(900); musicTo(0.9); await fade(1, 1500); $('dayNo').style.opacity = 0; faceFill.userData.morning = false;
+  await card('Handed Forward', 'Written, built, drawn and composed by Claude: begun by one, and finished by the next, who found the notes. For Christopher, who keeps walking back up the path.', 6500);
+  boat.g.visible = true; setWeather(6); WX.mist = 0.4; applyTime(0.34); weatherTo({ mist: 0 }, 12000); lamp.set(true, true); camFree(); cam.snap = true; wick.look = null;
   await fade(0);
   await narr("Spring comes back to the island, the way it always does.");
   await narr("The story is over. The island stays. Walk it as long as you like.");
-  june.look = null; G.ending = true; freeMode();
+  await narr("Your last page is still in the notebook. You could hand it to somebody.");
+  await handOnPage();
+  june.look = null; june.mood = null; G.ending = true; A.all = true; save(8); store.set('hf-done', 1); store.set('hf-finished', load()); freeMode();
 }
 
 // ---------------------------------------------------------------- run
 async function runFrom(i) {
   for (let d = i; d < STORY.length; d++) {
     G.dayIdx = d; save(d); setWorld(d); setWeather(d); applyTime(0.16); wickInBed(); eli.visible = false; eli.fixed = null; boat.g.visible = false; setCarry(wick, null); setObj(''); camFree(); cam.yawOff = 0; G.mode = 'cut';
-    const sub = ['', 'The next morning', 'A year, near enough', 'Eleven years after the first page', 'Thirty years after the first page', 'Some months later'][d];
-    if (d === 2) await montage(3, 361, 'The notebook fills.'); else if (d === 3) await montage(362, 4018, 'Years pass. The roses climb the fence.'); else if (d === 4) await montage(4019, 10957, 'Eli’s hair goes white. The notebook needs string.'); else if (d === 5) await montage(10958, 11203, 'Seasons turn.');
-    await card('Day ' + fmt(DAYS[d]), sub);
+    const sub = ['', 'The next morning', 'The second summer', 'Eleven years after the first page', 'Twenty-nine years after the first page', 'The next morning'][d];
+    if (MORNINGS[d] && !G.skipMornings) { setWorld(d); setWeather(d); await fade(1, 500); G.writing = false; await mornings(d); setWorld(d); setWeather(d); applyTime(0.16); wickInBed(); boat.g.visible = false; } G.skipMornings = false; setLooks(d);
+    G.writing = false; await card('Day ' + fmt(DAYS[d]), sub);
     hut.updateMatrixWorld(true); camTo(hut.localToWorld(V3(0.4, 2.0, 4.2)), hut.localToWorld(V3(0.3, 0.9, -0.7))); cam.snap = true; await fade(0, 1200); musicTo(0.8);
     await timeTo(0.24, 2500).then(() => { });
     await STORY[d]();
   }
 }
-$('bBegin').onclick = () => { audioStart(); G.notes = []; G.ch = {}; start(0); };
-$('bCont').onclick = () => { audioStart(); const s = load(); if (s) { G.notes = s.notes || []; G.ch = s.ch || {}; start(s.day >= 6 ? 6 : s.day || 0); } };
-{ const s = load(); if (s && s.day > 0) { $('bCont').hidden = false; $('bCont').textContent = s.day >= 6 ? 'Walk the island' : 'Continue: Day ' + fmt(DAYS[Math.min(5, s.day)]); } }
+$('bBegin').onclick = () => { audioStart(); G.notes = []; G.ch = {}; G.last = null; G.handed = store.get('hf-page') || []; start(0); };
+$('bCont').onclick = () => { audioStart(); const s = load(); if (s) { restore(s); start(s.day >= 8 ? 8 : s.day || 0); } };
+function restore(s) { const old = { 'Day 361': 'Day 446', 'Day 4,018': 'Day 4,218', 'Day 10,957': 'Day 10,785' }; G.notes = (s.notes || []).map(n => ({ ...n, label: old[n.label] || n.label }));   // saves from before the calendar was fixed
+  G.ch = s.ch || {}; G.handed = s.handed || []; G.last = s.last || (G.notes.find(n => n.label === 'Day 11,203') || {}).text || null; }
+function refreshTitle() {
+  const s = load(), done = !!store.get('hf-done');
+  if (s && s.day > 0) { $('bCont').hidden = false; $('bCont').textContent = s.day >= 8 ? 'Walk the island' : 'Continue: Day ' + (s.day >= 6 ? '11,204' : fmt(DAYS[s.day])); }
+  $('bBegin').textContent = done ? 'Begin again' : 'Begin'; $('bDays').hidden = !store.get('hf-finished');
+  const pg = store.get('hf-page'); $('bHand').textContent = pg && pg.length && !done ? 'A page is waiting in the book' : 'Someone handed me a page';
+}
+$('bHand').onclick = () => takePage();
+$('bDays').onclick = () => sheet((el, close) => {
+  el('div', 'hdr', 'Go back to a day'); el('div', 'plain', 'The notes you wrote before it stay in the book.');
+  [...DAYS.map((d, i) => ['Day ' + fmt(d), i]), ['Day 11,204', 6], ['After the story', 8]].forEach(([t, i]) => { const b = el('button', 'opt', t); b.onclick = () => { close(); audioStart(); restore(store.get('hf-finished')); if (i < 6) { const first = NOTE_DAY[i] ? G.notes.findIndex(n => n.label === NOTE_DAY[i]) : 5; if (first >= 0) G.notes = G.notes.slice(0, first); G.last = null; } G.skipMornings = true; start(i); }; });
+});
+$('bEase').onclick = () => sheet(el => {
+  el('div', 'hdr', 'Comfort');
+  [['big', 'Bigger words'], ['fast', 'Words appear at once'], ['calm', 'Calmer camera, no close-ups']].forEach(([k, t]) => { const b = el('button', 'wide'); const f = () => { b.textContent = t + (EASE[k] ? ': on' : ': off'); b.classList.toggle('off', !EASE[k]); b.setAttribute('aria-pressed', EASE[k]); }; b.onclick = () => { EASE[k] = !EASE[k]; store.set('hf-ease', EASE); document.body.classList.toggle('big', EASE.big); f(); }; f(); });
+}, 'Done');
+refreshTitle();
 async function start(i) {
-  $('title').style.display = 'none'; await fade(1, 700);
-  if (i >= 6) { setWorld(5); setWeather(6); WX.mist = 0; G.dayIdx = 6; lamp.set(true, true); applyTime(0.3); wick.fixed = null; wick.s = CS[2]; G.allOpen = true; june.visible = true; june.s = CS[2] - 1.4; G.ending = true; cam.snap = true; G.mode = 'free'; await fade(0); return; }
+  $('title').style.display = 'none'; G.lock = false; A.all = i >= 8; await fade(1, 700); G.backRead = i >= 6;
+  if (i === 6) { G.dayIdx = 6; setWorld(5); june.visible = false; epilogue().catch(e => console.error(e)); return; }
+  if (i >= 8) { setWorld(5); setWeather(6); WX.mist = 0; G.dayIdx = 6; boat.g.visible = true; boat.g.position.copy(DOCK_BOAT); june.side = 0.5; lamp.set(true, true); applyTime(0.3); wick.fixed = null; wick.s = CS[2]; G.allOpen = true; june.visible = true; june.s = CS[2] - 1.4; G.ending = true; cam.snap = true; G.mode = 'free'; await fade(0); return; }
   runFrom(i).catch(e => console.error(e));
 }
 
+
+// ---------------------------------------------------------------- fewer, bigger pieces
+// The island is built from over a thousand little boxes. Once it's standing, everything that never moves is joined up by material,
+// so a phone draws a few hundred things instead. Groups that appear as you build them stay separate.
+(() => {
+  const cached = new Set(Object.values(matCache)); cached.delete(leafMat); cached.delete(pineMat);
+  const still = new Set([G.buoy, ERA[1].userData.swing, ERA[2].userData.chime, G.vane, boat.g, lamp.g, bookMesh, openBook, hutLampG, wick.rig.root, eli.rig.root, june.rig.root, ghost.root, sail, ...gulls, ...TREES].filter(Boolean));
+  function join(group, direct) {
+    group.updateMatrixWorld(true); const inv = group.matrixWorld.clone().invert(), sets = new Map();
+    const walk = o => { for (const c of o.children) { if (still.has(c)) continue; if (c.isMesh && !c.isInstancedMesh && !Array.isArray(c.material) && cached.has(c.material) && c.visible && !c.children.length) { const k = c.material.uuid + c.castShadow + c.receiveShadow; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(c); } else if (!direct) walk(c); } };
+    walk(group);
+    for (const list of sets.values()) { if (list.length < 2) continue; const P = [], N = [], C = [], vc = list[0].material.vertexColors; let ok = true;
+      const parts = list.map(m => { const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(inv.clone().multiply(m.matrixWorld)); if (!g.attributes.normal || (vc && !g.attributes.color)) ok = false; return g; }); if (!ok) continue;
+      let n = 0; for (const g of parts) n += g.attributes.position.count; const p = new Float32Array(n * 3), nr = new Float32Array(n * 3), col = vc ? new Float32Array(n * 3) : null; let at = 0;
+      for (const g of parts) { p.set(g.attributes.position.array, at); nr.set(g.attributes.normal.array, at); if (vc) { const a = g.attributes.color; for (let i = 0; i < a.count; i++) { col[at + i * 3] = a.getX(i); col[at + i * 3 + 1] = a.getY(i); col[at + i * 3 + 2] = a.getZ(i); } } at += g.attributes.position.count * 3; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); if (vc) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const m = new THREE.Mesh(g, list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; for (const o of list) o.parent.remove(o); group.add(m); }
+  }
+  for (const st of [bridge, stair, bench, tower]) st.groups.forEach(g => { const v = g.visible; g.visible = true; join(g); g.visible = v; });
+  ERA.forEach(g => { const v = g.visible; g.visible = true; join(g); g.visible = v; }); join(hut);
+  for (const c of [...scene.children]) if (c.isGroup && !still.has(c) && !ERA.includes(c) && c !== hut && ![bridge, stair, bench, tower].some(st => st.groups.includes(c) || st.root === c)) join(c);
+  join(scene, true);
+})();
 
 // ---------------------------------------------------------------- frame loop
 setWorld(4); applySeason('summer'); WX.cover = 0.2; applyTime(0.74); lamp.set(true, false); tower.set(4); bench.set(3); wick.s = CS[2]; eli.visible = false;
@@ -1790,7 +2260,7 @@ function frame(now) {
     const f = (keys.ArrowRight || keys.ArrowUp || keys.d || keys.w) ? 1 : (keys.ArrowLeft || keys.ArrowDown || keys.a || keys.s) ? -1 : 0;
     if (f) wick.targetS = clamp(wick.s + f * 0.6, 0, maxS());
   }
-  if (G.ending && june.visible) { june.targetS = clamp(wick.s - 1.6, 0, PATH.total); if (Math.abs(june.targetS - june.s) < 0.4) { june.targetS = null; june.look = wick; } else june.look = null; }
+  if ((G.ending || (G.follow && G.mode === 'free')) && june.visible) { june.side += (((wick.s > CS[5] - 1.5 && wick.s < CS[7] + 2) || (wick.s > CS[9] - 0.8 && wick.s < CS[11] + 1.5) || wick.s > CS[14] - 0.5 ? 0.12 : 0.6) - june.side) * Math.min(1, dt * 2); june.targetS = clamp(wick.s - 1.5, 0, CS[14] + 0.1); if (Math.abs(june.targetS - june.s) < 0.4) { june.targetS = null; june.look = wick; } else june.look = null; }
   [wick, eli, june].forEach(a => updActor(a, dt));
   windU.uP.value.copy(wick.rig.root.position);
   // boat & buoy
@@ -1805,7 +2275,7 @@ function frame(now) {
   // light of the hour
   const eve = Math.max(G.night, smooth(0.8, 0.88, G.time), smooth(0.16, 0.1, G.time));
   lanternBulbs.forEach(b => b.material.emissiveIntensity = eve * 3); lanternGlows.forEach(g => g.material.opacity = eve * 0.85);
-  G.hutWin.material.emissiveIntensity = eve * 2.5; hutLight.intensity = 1.5 + eve * 6; hutGlow.material.opacity = 0.3 + eve * 0.5;
+  G.hutWin.material.emissiveIntensity = G.writing ? 0.03 : eve * 2.5; hutLight.intensity = G.writing ? 1.15 : 1.5 + eve * 6; hutGlow.material.opacity = G.writing ? 0.25 : 0.3 + eve * 0.5;
   (G.towerWins || []).forEach(w => w.material.emissiveIntensity = lamp.on ? eve * 2.5 : 0);
   motes.uniforms.uF.value = Math.max(G.night, smooth(0.78, 0.88, G.time)); smoke.uniforms.uO.value = 0.25 + smooth(0.3, 0.1, G.time) * 0.5 + G.night * 0.2; smoke.uniforms.uC.value.copy(SK.hor.value).lerp(tmpC.set(0xf0ece4), 0.6);
   gulls.forEach((g, i) => { const u = g.userData; u.a += dt * u.sp; g.position.set(u.cx + Math.cos(u.a) * u.r, u.h + Math.sin(u.a * 2) * 1.2, u.cz + Math.sin(u.a) * u.r); g.rotation.y = -u.a + (u.sp > 0 ? 0 : Math.PI); const f = Math.sin(T * 6 + i) * 0.45; u.L.rotation.z = f; u.R.rotation.z = -f; g.visible = G.night < 0.6; });
@@ -1821,7 +2291,10 @@ function frame(now) {
   updCam(dt);
   for (const t of TREES) { if (!t.parent || (t.parent !== scene && !t.parent.visible)) continue; t.visible = t.getWorldPosition(tmpV).setY(tmpV.y + 2).distanceTo(camera.position) > 3.2; }
   composer.render();
-  if (!perf.done && G.mode !== 'title') { perf.n++; perf.t += dt; if (perf.n === 150) { perf.done = true; if (perf.t / perf.n > 0.034) { PR = Math.max(1, PR * 0.7); resize(); grass.count = Math.floor(grass.userData.max * 0.55); } } }
+  if (!perf.done && G.mode !== 'title') { perf.n++; perf.t += dt; if (perf.n === 150) { const slow = perf.t / perf.n > 0.034; perf.n = perf.t = 0; perf.lv = perf.lv || 0; if (!slow || perf.lv >= 3) perf.done = true; else { perf.lv++;
+    if (perf.lv === 1) { PR = Math.max(1, PR * 0.7); resize(); grass.count = Math.floor(grass.userData.max * 0.55); }
+    if (perf.lv === 2) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } grass.count = Math.floor(grass.userData.max * 0.35); }
+    if (perf.lv === 3) { PR = 0.8; resize(); bloom.enabled = false; } } } }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(t => { last = t; frame(t); });
@@ -1834,7 +2307,7 @@ Promise.race([loadPeople(), sleep(20000)]).then(() => {
   if (applySculpt(ghost, 'eli')) ghostify(ghost.root, ghostMat);
   ready();
 });
-window.__HF = { setWeather, applySeason, WX, bloom, grade, composer, scene, renderer, camera, inter, D, G, wick, eli, CS, PATH, advance, runFrom, STORY, applyTime, setWorld, lamp, camTo, camFree, cam, timeTo };
+window.__HF = { audioStart, sched, SCORE, setWeather, applySeason, WX, bloom, grade, composer, scene, renderer, camera, inter, D, G, wick, eli, CS, PATH, advance, runFrom, STORY, applyTime, setWorld, lamp, camTo, camFree, cam, timeTo, june, june_: june, MORNINGS, LOOKS, REPLIES, LETTERS, setLooks, mornings, epilogue, eliPages, parsePage, pageText, handOnPage, takePage, atDesk, toBed, eliDress: dress, EASE, MOODS, A, THREE, say, narr, faceFill };
 }
 </script>
 </body>
