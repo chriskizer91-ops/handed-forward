@@ -3,3 +3,9 @@ __pycache__/
 node_modules/
 shots/
 shots2/
+
+sculpt/*.so
+sculpt/out/
+sculpt/__pycache__/
+sculpt/*.jpg
+tools/__pycache__/

@@ -28,10 +28,10 @@ Christopher asked Claude to make a game with free rein: story, art, music, code.
 | `index.html` | The whole game: island, characters, music, story (loads `models/` and `art/`) |
 | `HANDOFF.md` | Notes for another model doing a visual pass: what to keep, what's open |
 | `tools/build_single.py` | Packs the game and its files into one `Handed Forward.html` |
-| `wick.html` | A turntable viewer for Wick, in morning, dusk and night light |
-| `models/` | Eli and June: game meshes and their baked colour, surface and shadow maps |
-| `sculpt/build_people.py` | The Blender script that sculpts Eli and June and bakes them |
-| `src/wick_kit.js` | The source for Wick, shared by the game and the viewer |
+| `people.html` | A turntable viewer for all three: five poses, three lights, or bare clay |
+| `models/` | Game bodies for all three, and the people's colour, bump and shadow maps |
+| `sculpt/` | The digital clay all three are sculpted in (`sh sculpt/build.sh`) |
+| `src/wick_kit.js`, `src/people_kit.js` | Wick, and the people's bodies and everyone's poses, shared by the game and the viewer |
 | `docs/ROADMAP.md` | The plan, in Claude's words, for any future session that continues the work |
 | `docs/CHANGELOG.md` | What changed in each version |
 | `docs/screens/` | Screenshots from the latest test run |

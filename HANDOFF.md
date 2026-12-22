@@ -23,21 +23,20 @@ Anything you see: light, sky, clouds, water, terrain, cliffs, grass and trees, t
 Places I know are weakest:
 
 1. **The buildings** (workshop, bridge, stair, bench, lighthouse) are simple shapes in plain colours. The workshop is in almost every shot.
-2. **Hands.** Fingers don't curl round what they hold.
-3. **Snow** lies on the ground and ledges but not on roofs, rails or the bench.
-4. **People up close.** There are small notches where hair meets face, and a brown smudge on old Eli's coat collar.
+2. **Snow** lies on the ground and ledges but not on roofs, rails or the bench.
+3. **Trees and bushes** are still plain facets beside the new people.
 
 ## What's in here
 
 | Path | What it is |
 | --- | --- |
 | `index.html` | The game. Needs a local web server to load `models/` and `art/` (or build the single file) |
-| `Handed Forward.html` | The same game in one file with everything packed in. **Don't read this one**: it's 19 MB, mostly packed data at the end. Read `index.html` instead |
-| `models/` | Eli, June and Wick's baked meshes (glTF with embedded data, saved as `.json`) and their colour, normal and shadow maps. Eli has a second colour and normal map for when he's old |
+| `Handed Forward.html` | The same game in one file with everything packed in. **Don't read this one**: it's about 20 MB, mostly packed data at the end. Read `index.html` instead |
+| `models/` | Eli, June and Wick's game bodies (points, bones and weights packed in `.json`) and the people's colour, bump and shadow maps. Eli has a second colour and normal map for when he's old |
 | `art/` | The reference drawings (young Eli, old Eli, June), the notebook sketch page, and the prompts that made them |
-| `sculpt/` | The Blender pipeline that sculpts, paints and bakes the people, plus a preview page |
-| `src/wick_kit.js` | Wick's code (also pasted inside `index.html` as `createWickKit`) |
-| `wick.html` | A turntable viewer for Wick |
+| `sculpt/` | The digital clay all three are sculpted in, in C and Python. `sh sculpt/build.sh` makes them again |
+| `src/wick_kit.js`, `src/people_kit.js` | Wick's code, and the code for the people's bodies and everyone's poses (both also pasted inside `index.html` and `people.html`) |
+| `people.html` | A turntable viewer for all three |
 | `tools/` | A headless play-through that takes screenshots, still views, and the single-file builder |
 | `docs/` | Roadmap, changelog and screenshots |
 

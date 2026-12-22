@@ -16,8 +16,18 @@ function createWickKit(THREE) {
     for(int k=-1;k<=1;k++)for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec3 g=mg+vec3(float(i),float(j),float(k));vec3 r=g+hh33(n+g)-f;vec3 dr=r-mr;if(dot(dr,dr)>1e-5){float d=dot(.5*(mr+r),normalize(dr));if(d<md){md=d;ph=hh13(2.*n+mg+g+7.31);en=normalize(dr);}}}
     return vec2(md,ph);}`;
 
+  // soft shadow carried on each point of the sculpted pieces: it dims the paint and also what the glaze reflects
+  function shade(m) {
+    m.vertexColors = true; const was = m.onBeforeCompile;
+    m.onBeforeCompile = (s, r) => { if (was) was(s, r); s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
+      {float so=vColor.r;reflectedLight.indirectSpecular*=so*so;
+      #ifdef USE_CLEARCOAT
+        clearcoatSpecularIndirect*=so*so;
+      #endif
+      }`); }; return m;
+  }
   // ---- glazed porcelain with kintsugi seams, craquelure, blush and light leaking through the mends
-  function porcelain({ seed = 0, scale = 6.2, blush = false, keep = 0.44, color = 0xe8e1d5 } = {}) {
+  function porcelain({ seed = 0, scale = 6.2, blush = false, keep = 0.44, color = 0xe8e1d5, ao = false } = {}) {
     const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.36, clearcoat: 0.9, clearcoatRoughness: 0.08, sheen: 0.15, sheenColor: new THREE.Color(0xffe2c4), sheenRoughness: 0.5, envMapIntensity: 0.4 });
     const f = v => v.toFixed(3);
     m.onBeforeCompile = s => {
@@ -29,7 +39,7 @@ function createWickKit(THREE) {
           cp+=(vec3(n3(vOP*3.),n3(vOP*3.+4.),n3(vOP*3.+9.))-.5)*.5+(vec3(n3(vOP*11.),n3(vOP*11.+2.),n3(vOP*11.+6.))-.5)*.14;
           vec3 en;vec2 ce=vEdge(cp,en);float fw=fwidth(ce.x)*1.3+.0004;
           float tap=smoothstep(${f(keep - 0.12)},${f(keep + 0.14)},n3(vOP*2.4+vec3(${f(seed * 5.3)}))*.75+ce.y*.25);
-          ${blush ? 'tap*=1.-.7*smoothstep(.15,.23,vOP.z)*(1.-smoothstep(.08,.2,abs(vOP.y+.01)));' : ''}
+          ${blush ? 'tap*=1.-.97*smoothstep(.13,.20,vOP.z)*(1.-smoothstep(.13,.21,abs(vOP.y+.03)));' : ''}
           float wv=min(.016+.016*n3(vOP*18.+3.),.03)*tap;
           float kp=step(.001,tap);
           float seam=(1.-smoothstep(wv-fw,wv+fw,ce.x))*kp;
@@ -50,7 +60,7 @@ function createWickKit(THREE) {
            totalEmissiveRadiance+=vec3(1.,.82,.6)*rim*.07;
            totalEmissiveRadiance+=vec3(1.,.45,.1)*sCore*uGlow*.7*(.75+.25*sin(uT*2.1+vOP.y*14.));}`);
     };
-    m.customProgramCacheKey = () => 'porc' + seed + scale + blush + keep;
+    if (ao) shade(m); m.customProgramCacheKey = () => 'porc' + seed + scale + blush + keep + ao;
     return m;
   }
   const brass = new THREE.MeshPhysicalMaterial({ color: 0xd9a548, metalness: 1, roughness: 0.3, clearcoat: 0.3, envMapIntensity: 1.0 });
@@ -227,7 +237,7 @@ function createWickKit(THREE) {
     };
     const armL = arm(-0.232), armR = arm(0.232);
     const glow = new THREE.PointLight(0xffa850, 1, 4, 2); glow.position.set(0, 0.36, 0.7); up.add(glow);
-    const hold = new THREE.Group(); hold.position.set(0, 0.42, 0.42); up.add(hold);
+    const hold = new THREE.Group(); hold.position.set(0, 0.36, 0.38); up.add(hold);
     root.traverse(o => { if (o.isMesh && o.material === glass) o.castShadow = false; });
     let wi = 0; root.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) o.name = 'w' + (wi++); });
     return { root, body, up, headG, legL, legR, armL, armR, hip, ember, coil, tip, flame, flameG, fglow, eglow, glow, hold, head, eyes, kind: 'wick', blinkT: 2, leanV: 0 };
@@ -251,12 +261,35 @@ function createWickKit(THREE) {
     r.blinkT -= dt; const bl = r.blinkT < 0.12 ? 0.12 : 1; if (r.blinkT < 0) r.blinkT = 2 + Math.random() * 3.5;
     r.eyes.forEach(e => e.scale.y = bl);
   }
-  // baked shadow detail: swap in the same geometry with a UV atlas and use the baked ambient occlusion map
-  const AO_MATS = [...Object.values(P), brass, wax];
-  function applyAO(r, scene, tex) {
-    const byName = {}; scene.traverse(o => { if (o.isMesh) byName[o.name] = o.geometry; });
-    let n = 0; r.root.traverse(o => { if (o.isMesh && byName[o.name]) { o.geometry = byName[o.name]; n++; } });
-    tex.flipY = false; AO_MATS.forEach(m => { m.aoMap = tex; m.aoMapIntensity = 1; m.needsUpdate = true; }); return n;
+  // ---- the sculpted body (sculpt/wick.py, 3.7 million triangles before thinning): every joint is a ball in a cup, and every one of them turns
+  function dress(r, D) {
+    const u8 = b => { const a = atob(b), u = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) u[i] = a.charCodeAt(i); return u; }, geo = {};
+    const make = (nm, mir) => {
+      const key = nm + (mir ? '-' : ''); if (geo[key]) return geo[key]; const d = D.parts[nm], q = new Uint16Array(u8(d.pos).buffer), nn = new Int8Array(u8(d.nor).buffer), ao = u8(d.ao), ix = new Uint16Array(u8(d.idx).buffer).slice(), n = d.n, p = new Float32Array(n * 3), no = new Float32Array(n * 3), c = new Float32Array(n * 3), f = mir ? -1 : 1;
+      for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { const g = k ? 1 : f; p[i * 3 + k] = (d.lo[k] + q[i * 4 + k] / 65535 * d.size[k]) * g; no[i * 3 + k] = nn[i * 4 + k] / 127 * g; } const a = Math.pow(ao[i] / 255, 1.25); c[i * 3] = a; c[i * 3 + 1] = Math.pow(a, 1.06); c[i * 3 + 2] = Math.pow(a, 1.14); }
+      if (mir) for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(no, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setIndex(new THREE.BufferAttribute(ix, 1)); return geo[key] = g;
+    };
+    const HM = porcelain({ seed: 1, scale: 4.9, blush: true, keep: 0.5, ao: true }), BM = porcelain({ seed: 2, scale: 4.6, keep: 0.48, ao: true }), LM = [3, 5, 6, 7].map(sd => porcelain({ seed: sd, scale: 6.0, keep: 0.58, ao: true })), JM = porcelain({ seed: 4, scale: 9, keep: 0.9, color: 0xd8cfc0, ao: true }), WM = shade(wax.clone()), PM = shade(brass.clone());
+    for (const m of [HM, BM, ...LM, JM, WM, PM]) { m.envMap = brass.envMap; ALL.push(m); }
+    const strip = (g, mats) => { for (const c of [...g.children]) if (c.isMesh && (!mats || mats.includes(c.material))) g.remove(c); };
+    strip(r.up, [P.body]); strip(r.headG, [P.head, wax]);
+    const add2 = (par, nm, mat, x, y, z, mir) => { const m = new THREE.Mesh(make(nm, mir), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; par.add(m); return m; }, grp = (par, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); par.add(g); return g; };
+    add2(r.up, 'torso', BM, 0, 0, 0); add2(r.headG, 'head', HM, 0, 0, 0); add2(r.headG, 'wax', WM, 0, 0, 0);
+    const J = { hips: r.body, chest: r.up }; r.body.userData.rest = V3(); const H = 1.24;
+    for (const s of 'LR') {
+      const mir = s === 'L', f = mir ? -1 : 1, A = r['arm' + s], G = r['leg' + s], a = LM[mir ? 0 : 1], l = LM[mir ? 2 : 3]; for (const c of [...A.children]) if (c !== r.pencil) A.remove(c); for (const c of [...G.children]) G.remove(c);
+      add2(A, 'shoulder', JM, 0, 0, 0, mir); add2(A, 'uarm', a, 0, 0, 0, mir);
+      const E = grp(A, 0, -0.170, 0); add2(E, 'elbow', JM, 0, 0, 0, mir); add2(E, 'elbowpin', PM, 0, 0, 0, mir); add2(E, 'farm', a, 0, 0, 0, mir);
+      const W = grp(E, 0, -0.132, 0); add2(W, 'wrist', JM, 0, 0, 0, mir); add2(W, 'palm', a, 0, 0, 0, mir);
+      const FA = grp(W, 0, -0.064 * H, 0); add2(FA, 'fingA', a, 0, 0, 0, mir); const FB = grp(FA, 0, -0.0215 * H, 0); add2(FB, 'fingB', a, 0, 0, 0, mir); const T = grp(W, -0.010 * H * f, -0.022 * H, 0.028 * H); add2(T, 'thumb', a, 0, 0, 0, mir);
+      add2(G, 'hipball', JM, 0, 0, 0, mir); add2(G, 'thigh', l, 0, 0, 0, mir); const N = grp(G, 0, -0.166, 0); add2(N, 'knee', JM, 0, 0, 0, mir); add2(N, 'kneepin', PM, 0, 0, 0, mir); add2(N, 'shin', l, 0, 0, 0, mir);
+      const K2 = grp(N, 0, -0.126, 0); add2(K2, 'ankle', JM, 0, 0, 0, mir); add2(K2, 'foot', l, 0, -0.013, 0, mir);
+      Object.assign(J, { ['arm' + s]: A, ['fore' + s]: E, ['hand' + s]: W, ['fingA' + s]: FA, ['fingB' + s]: FB, ['thumb' + s]: T, ['leg' + s]: G, ['shin' + s]: N, ['foot' + s]: K2 });
+    }
+    if (r.pencil) { J.handR.add(r.pencil); r.pencil.position.set(-0.026, -0.082, 0.026); r.pencil.rotation.set(1.05, 0, 0.25); }
+    r.K = { person: false, J, tiltA: 0, hipJ: r.legR.position.clone(), hipY: 0, L1: 0.166, L2: 0.126, ank: 0.063, A1: 0.170, A2: 0.132, sh: { L: r.armL.position.clone(), R: r.armR.position.clone() } };
+    return r.K;
   }
-  return { makeWick, updateWick, setEnv, applyAO, K, materials: P };
+  return { makeWick, updateWick, setEnv, dress, K, materials: P };
 }

@@ -1,5 +1,19 @@
 # Changelog
 
+## Version 7 (Dec 22 2026)
+
+Christopher asked what the models would look like rebuilt from scratch. Nothing of the old bodies is left. His three drawings are still the guide.
+
+- **Eli and June** are new sculptures, 5.5 and 4.3 million triangles, thinned to about 69,000 and 64,000 for the game. Hats, collars, knitted scarves, laced boots, hands with fingernails, hair and beards laid on lock by lock. Their faces are painted from the drawings. Old Eli has a darned patch on his elbow and a fraying hat.
+- **Wick** is 3.7 million triangles, 60,000 in the game. Same porcelain, gold and candle, but every joint is now a ball in a cup: shoulders, elbows, wrists, fingers, hips, knees, ankles. The wax is one melted piece with runs, not strips.
+- **Bones.** The old arms and legs were straight pieces that swung. Now elbows and knees bend, fingers close, coats are pushed by the leg that reaches them first, and feet find the ground. (`src/people_kit.js`)
+- **New movement:** walking with a real stride, sitting with hands on knees, climbing hand over hand, rowing with both hands on the oars, writing with a held pencil, leaning on the cane, hammering, carrying from underneath, and four ways of using their hands when they talk.
+- **Faces:** real eyelids that close round the eye, eyes that look before the head turns, jaws and smiles that move the beard too.
+- The boat has a floor.
+- `people.html` replaces `wick.html`: all three on a turntable, in five poses, three lights, or bare clay.
+- Drawing cost is about the same as version 6: 268 draw calls instead of 300 in the hut scene, 10% more triangles.
+- `sculpt/` is new: the whole sculpting tool, in C and Python, with no Blender. `tools/poses.py` photographs any pose in the game.
+
 ## Version 6 (Dec 22 2026)
 
 This version was made by Claude Opus 5.6. Everything before it was made by Claude Opus 5.5, whose notes I found in this folder.
